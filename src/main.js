@@ -166,8 +166,8 @@ function performMineOrAttack() {
   }
 
   // Строгая проверка ДО добычи: энергия, уровень инструмента, место и вес
-  if (p.energy < 4) {
-    toast('Мало энергии! Поешь или отдохни у костра.');
+  if (p.energy < 10) {
+    toast('Мало энергии (нужно 10)! Поешь или отдохни у костра.');
     return;
   }
   const toolTier = getBestToolTier(state);
@@ -182,13 +182,13 @@ function performMineOrAttack() {
   }
 
   p.facing = bestNode.x >= p.x ? 1 : -1;
-  p.energy = Math.max(0, p.energy - 4);
+  p.energy = Math.max(0, p.energy - 10);
   bestNode.hp -= 1 + Math.max(0, toolTier - 1);
   bestNode.hitTimer = 0.22;
   spawnSparks(bestNode.x, bestNode.y - 0.3, bestNode.type === 'tree' ? '#b88b5a' : '#ffd266', 8);
 
   if (bestNode.hp <= 0) {
-    bestNode.respawnTimer = 45;
+    bestNode.respawnTimer = 90;
     bestNode.hp = bestNode.maxHp;
     state.stats.mined++;
     for (const [itemId, qty] of Object.entries(bestNode.drop)) {
@@ -211,9 +211,9 @@ function performMineOrAttack() {
 }
 
 function fishAtPier() {
-  if (state.player.energy < 6) { toast('Мало энергии для рыбалки!'); return; }
+  if (state.player.energy < 14) { toast('Мало энергии для рыбалки (нужно 14)!'); return; }
   if (!canAddToInventory(state, 'fish', 1, false)) { toast('Нет места в рюкзаке!'); return; }
-  state.player.energy -= 6;
+  state.player.energy -= 14;
   addToInventory(state, 'fish', 1);
   addPopup(state.player.x, state.player.y - 1.0, '+1 🐟 Рыба', '#9ef0ff');
   toast('Поймана свежая рыба!');
@@ -227,7 +227,7 @@ function performDash() {
     toast('Перегруз! Рывок заблокирован.');
     return;
   }
-  if (p.dashCooldown > 0 || p.energy < 10) return;
+  if (p.dashCooldown > 0 || p.energy < 18) return;
   let dx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joyVec.x;
   let dy = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0) + joyVec.y;
   const len = Math.hypot(dx, dy);
@@ -236,7 +236,7 @@ function performDash() {
   p.dashDx = dx; p.dashDy = dy;
   p.dashTimer = 0.18;
   p.dashCooldown = 1.1;
-  p.energy = Math.max(0, p.energy - 10);
+  p.energy = Math.max(0, p.energy - 18);
 }
 
 function performInteract() {
@@ -269,7 +269,7 @@ function performInteract() {
   // Аванпосты
   for (const o of OUTPOSTS) {
     if (Math.hypot(o.x - p.x, o.y - p.y) < 2.8) {
-      openTab('outposts');
+      openTab('outposts', true);
       return;
     }
   }
@@ -291,11 +291,11 @@ function performInteract() {
     updateHud();
   } else if (near.interact === 'garden') {
     if (state.garden.stage === 2) {
-      addToInventory(state, 'berries', 4);
-      addToInventory(state, 'herb', 2);
+      addToInventory(state, 'berries', 3);
+      addToInventory(state, 'herb', 1);
       state.garden.stage = 1;
-      state.garden.timer = 45;
-      toast('Урожай собран! +4 Ягоды, +2 Травы');
+      state.garden.timer = 75;
+      toast('Урожай собран! +3 Ягоды, +1 Трава');
       updateHud();
     } else {
       toast(`Грядка растёт... (${Math.ceil(state.garden.timer)}с)`);
@@ -303,13 +303,13 @@ function performInteract() {
   } else if (near.interact === 'pier') {
     fishAtPier();
   } else if (near.interact === 'house') {
-    openTab('house');
+    openTab('house', true);
   } else if (near.interact === 'storage') {
-    openTab('storage');
+    openTab('storage', true);
   } else if (near.interact === 'craft') {
-    openTab('craft');
+    openTab('craft', true);
   } else if (near.interact === 'market' || near.interact === 'ferryman') {
-    openTab('market');
+    openTab('market', true);
   }
 }
 
@@ -578,7 +578,40 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
   btn.onclick = () => openTab(btn.dataset.tab);
 });
 
-function openTab(tab) {
+function isNearInteract(types, dist = 3.2) {
+  const p = state.player;
+  for (const st of world.structures) {
+    if (types.includes(st.interact) && Math.hypot(st.x - p.x, st.y - p.y) <= dist) return true;
+  }
+  return false;
+}
+
+function openTab(tab, force = false) {
+  if (tab !== 'world' && !force) {
+    if (tab === 'house' && !isNearInteract(['house'])) {
+      toast('Подойди к Дому и нажми [E], чтобы войти.');
+      return;
+    }
+    if (tab === 'storage' && !isNearInteract(['storage'])) {
+      toast('Подойди к Складу-амбару и нажми [E].');
+      return;
+    }
+    if (tab === 'craft' && !isNearInteract(['craft'])) {
+      toast('Подойди к Верстаку или Плавильне и нажми [E].');
+      return;
+    }
+    if ((tab === 'market' || tab === 'orders') && !isNearInteract(['market', 'ferryman'])) {
+      toast('Подойди к Меняле или Лодочнику и нажми [E].');
+      return;
+    }
+    if (tab === 'outposts') {
+      const nearOp = OUTPOSTS.some(o => Math.hypot(o.x - state.player.x, o.y - state.player.y) <= 3.2);
+      if (!nearOp) {
+        toast('Подойди к нужному Аванпосту и нажми [E].');
+        return;
+      }
+    }
+  }
   activeTab = tab;
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
   if (tab === 'world') {
@@ -1032,11 +1065,11 @@ function update(dt) {
   if (Math.abs(vx) > 0.15) p.facing = vx > 0 ? 1 : -1;
   if (Math.hypot(vx, vy) > 0.2) p.walkPhase += dt * 1.4;
 
-  // Пассивная регенерация энергии у базы
+  // Пассивная регенерация энергии у базы (медленная — еда и костёр важнее!)
   if (isInsideSafeZone(p.x, p.y)) {
-    p.energy = Math.min(p.maxEnergy, p.energy + dt * 2.4);
+    p.energy = Math.min(p.maxEnergy, p.energy + dt * 0.7);
   } else if (getCurrentBiomeId() === 'swamp' && !p.lanternOn) {
-    p.energy = Math.max(0, p.energy - dt * 1.8);
+    p.energy = Math.max(0, p.energy - dt * 2.5);
   }
 
   // Плавная камера

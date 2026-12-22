@@ -11,7 +11,7 @@ export function createInitialState() {
     lastSavedAt: Date.now(),
     day: 1,
     timeOfDay: 0.28, // 0..1 (0.25 рассвет, 0.5 день, 0.78 закат, 0.9+ ночь)
-    coins: 65,
+    coins: 20,
     player: {
       x: 52.5,
       y: 61.5,
@@ -35,16 +35,13 @@ export function createInitialState() {
     houseLevel: 1,
     inventory: [
       { id: 'wood_pickaxe', qty: 1 },
-      { id: 'berries', qty: 5 },
-      { id: 'fish', qty: 2 },
-      { id: 'wood', qty: 4 },
+      { id: 'berries', qty: 2 },
+      { id: 'wood', qty: 2 },
     ],
     storage: {
-      wood: 8,
-      stone: 4,
-      fiber: 6,
-      herb: 3,
-      coal: 2,
+      wood: 3,
+      stone: 2,
+      fiber: 2,
     },
     hotbar: ['wood_pickaxe', 'berries', 'fish', 'tea', 'fried_fish', 'stew', 'salve', 'lantern'],
     selectedHotbar: 0,

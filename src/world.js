@@ -139,55 +139,52 @@ export function generateWorld() {
     nodes.push({ id: `n_${nodeId++}`, type, x, y, hp, maxHp: hp, drop, tier, name, hitTimer: 0, respawnTimer: 0 });
   };
 
-  // Гарантированные стартовые ресурсы прямо рядом с базой!
-  addNode('tree', 42, 54, 3, { wood: 3, twig: 2 }, 0, 'Сосна');
-  addNode('tree', 45, 52, 3, { wood: 3, resin: 1 }, 0, 'Сосна');
-  addNode('bush', 47, 63, 2, { berries: 3, fiber: 2 }, 0, 'Ягодный куст');
-  addNode('bush', 50, 66, 2, { berries: 3, fiber: 2 }, 0, 'Ягодный куст');
-  addNode('log', 59, 64, 2, { wood: 3, twig: 1 }, 0, 'Бревно');
-  addNode('rock', 46, 65, 3, { stone: 3 }, 0, 'Камень');
-  addNode('copper', 49, 53, 4, { copper_ore: 2, stone: 1 }, 1, 'Медная жила');
-  addNode('copper', 55, 53, 4, { copper_ore: 2, coal: 1 }, 1, 'Медная жила');
-  addNode('shell', 62, 66, 1, { shell: 2, sand: 2 }, 0, 'Ракушки');
+  // Гарантированные стартовые ресурсы рядом с базой (скромный запас)
+  addNode('tree', 42, 54, 3, { wood: 2, twig: 1 }, 0, 'Сосна');
+  addNode('bush', 47, 63, 2, { berries: 2, fiber: 1 }, 0, 'Ягодный куст');
+  addNode('log', 59, 64, 2, { wood: 2 }, 0, 'Бревно');
+  addNode('rock', 46, 65, 3, { stone: 2 }, 0, 'Камень');
+  addNode('copper', 49, 53, 4, { copper_ore: 1, stone: 1 }, 1, 'Медная жила');
+  addNode('shell', 62, 66, 1, { shell: 1, sand: 1 }, 0, 'Ракушки');
 
   for (let y = 6; y < MAP_SIZE - 6; y++) {
     for (let x = 6; x < MAP_SIZE - 6; x++) {
       const idx = y * MAP_SIZE + x;
       const tile = tiles[idx];
       if (tile === 'water' || tile === 'path') continue;
-      if (nearAny(x, y, structures, 4.2)) continue;
-      if (nearAny(x, y, OUTPOSTS, 3.8)) continue;
+      if (nearAny(x, y, structures, 4.8)) continue;
+      if (nearAny(x, y, OUTPOSTS, 4.2)) continue;
 
       const r = hash2D(x, y, 101);
       const biome = biomes[idx];
 
-      if (tile === 'sand' && r < 0.03) {
-        addNode('shell', x + 0.5, y + 0.5, 1, { shell: 1, sand: 2 }, 0, 'Ракушки');
+      if (tile === 'sand' && r < 0.012) {
+        addNode('shell', x + 0.5, y + 0.5, 1, { shell: 1, sand: 1 }, 0, 'Ракушки');
       } else if (biome === 'pine') {
-        if (r < 0.095) addNode('tree', x + 0.5, y + 0.5, 3, { wood: 3, twig: 1, resin: r < 0.03 ? 1 : 0 }, 0, 'Сосна');
-        else if (r < 0.13) addNode('bush', x + 0.5, y + 0.5, 2, { berries: 2, fiber: 2, herb: 1 }, 0, 'Куст с ягодами');
-        else if (r < 0.148) addNode('mushroom', x + 0.5, y + 0.5, 1, { mushroom: 2 }, 0, 'Грибы');
-        else if (r < 0.16) addNode('log', x + 0.5, y + 0.5, 2, { wood: 2, twig: 2 }, 0, 'Бревно');
+        if (r < 0.042) addNode('tree', x + 0.5, y + 0.5, 4, { wood: 2, twig: 1, resin: r < 0.012 ? 1 : 0 }, 0, 'Сосна');
+        else if (r < 0.056) addNode('bush', x + 0.5, y + 0.5, 2, { berries: 1, fiber: 1 }, 0, 'Куст с ягодами');
+        else if (r < 0.064) addNode('mushroom', x + 0.5, y + 0.5, 1, { mushroom: 1 }, 0, 'Грибы');
+        else if (r < 0.070) addNode('log', x + 0.5, y + 0.5, 2, { wood: 2 }, 0, 'Бревно');
       } else if (biome === 'quarry') {
-        if (r < 0.065) addNode('rock', x + 0.5, y + 0.5, 3, { stone: 3, limestone: 1 }, 0, 'Камень');
-        else if (r < 0.095) addNode('copper', x + 0.5, y + 0.5, 4, { copper_ore: 2, stone: 1 }, 1, 'Медная жила');
-        else if (r < 0.12) addNode('iron', x + 0.5, y + 0.5, 5, { iron_ore: 2, coal: 1 }, 2, 'Железная жила');
-        else if (r < 0.14) addNode('coal', x + 0.5, y + 0.5, 3, { coal: 2, stone: 1 }, 1, 'Угольный пласт');
+        if (r < 0.028) addNode('rock', x + 0.5, y + 0.5, 4, { stone: 2 }, 0, 'Камень');
+        else if (r < 0.042) addNode('copper', x + 0.5, y + 0.5, 5, { copper_ore: 1, stone: 1 }, 1, 'Медная жила');
+        else if (r < 0.054) addNode('iron', x + 0.5, y + 0.5, 6, { iron_ore: 1, coal: 1 }, 2, 'Железная жила');
+        else if (r < 0.063) addNode('coal', x + 0.5, y + 0.5, 4, { coal: 1, stone: 1 }, 1, 'Угольный пласт');
       } else if (biome === 'swamp') {
-        if (r < 0.055) addNode('tree', x + 0.5, y + 0.5, 3, { wood: 2, moss: 2 }, 0, 'Болотная сосна');
-        else if (r < 0.09) addNode('clay', x + 0.5, y + 0.5, 2, { clay: 2, moss: 1 }, 0, 'Залежь глины');
-        else if (r < 0.12) addNode('spore', x + 0.5, y + 0.5, 2, { spore: 2, sulfur: 1 }, 0, 'Светящиеся споры');
-        else if (r < 0.14) addNode('bush', x + 0.5, y + 0.5, 2, { herb: 2, fiber: 2 }, 0, 'Болотные травы');
+        if (r < 0.024) addNode('tree', x + 0.5, y + 0.5, 4, { wood: 1, moss: 1 }, 0, 'Болотная сосна');
+        else if (r < 0.040) addNode('clay', x + 0.5, y + 0.5, 3, { clay: 1, moss: 1 }, 0, 'Залежь глины');
+        else if (r < 0.052) addNode('spore', x + 0.5, y + 0.5, 3, { spore: 1, sulfur: 1 }, 0, 'Светящиеся споры');
+        else if (r < 0.061) addNode('bush', x + 0.5, y + 0.5, 2, { herb: 1, fiber: 1 }, 0, 'Болотные травы');
       } else if (biome === 'city') {
-        if (r < 0.06) addNode('scrap', x + 0.5, y + 0.5, 3, { scrap: 2 }, 1, 'Груда металла');
-        else if (r < 0.088) addNode('crate', x + 0.5, y + 0.5, 2, { electronics: 1, scrap: 1 }, 0, 'Старый ящик');
-        else if (r < 0.105) addNode('battery', x + 0.5, y + 0.5, 3, { battery: 1, scrap: 1 }, 1, 'Аккумуляторный блок');
+        if (r < 0.025) addNode('scrap', x + 0.5, y + 0.5, 4, { scrap: 1 }, 1, 'Груда металла');
+        else if (r < 0.038) addNode('crate', x + 0.5, y + 0.5, 3, { electronics: 1 }, 0, 'Старый ящик');
+        else if (r < 0.046) addNode('battery', x + 0.5, y + 0.5, 4, { battery: 1 }, 1, 'Аккумуляторный блок');
       } else if (biome === 'cliff') {
-        if (r < 0.05) addNode('relic', x + 0.5, y + 0.5, 5, { relic_iron: 2, stone: 1 }, 2, 'Реликтовая руда');
-        else if (r < 0.078) addNode('gold', x + 0.5, y + 0.5, 5, { gold_ore: 2, mineral: r < 0.062 ? 1 : 0 }, 2, 'Золотая жила');
-        else if (r < 0.095) addNode('sample', x + 0.5, y + 0.5, 3, { sample: 1, electronics: 1 }, 1, 'Научный контейнер');
-      } else if (biome === 'beach' && r < 0.04) {
-        addNode('rock', x + 0.5, y + 0.5, 2, { stone: 2 }, 0, 'Прибрежный валун');
+        if (r < 0.022) addNode('relic', x + 0.5, y + 0.5, 6, { relic_iron: 1, stone: 1 }, 2, 'Реликтовая руда');
+        else if (r < 0.034) addNode('gold', x + 0.5, y + 0.5, 6, { gold_ore: 1, mineral: r < 0.026 ? 1 : 0 }, 2, 'Золотая жила');
+        else if (r < 0.043) addNode('sample', x + 0.5, y + 0.5, 4, { sample: 1 }, 1, 'Научный контейнер');
+      } else if (biome === 'beach' && r < 0.015) {
+        addNode('rock', x + 0.5, y + 0.5, 3, { stone: 1 }, 0, 'Прибрежный валун');
       }
     }
   }
