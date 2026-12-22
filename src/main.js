@@ -87,6 +87,8 @@ function primaryKey(action) {
   return formatCode((pair && (pair[0] || pair[1])) || null);
 }
 const isCoarsePointer = () => window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+const actHint = () => (isCoarsePointer() ? '✊' : `[${primaryKey('interact')}]`);
+const mineHint = () => (isCoarsePointer() ? '✊' : primaryKey('mine'));
 let isResetting = false;
 function safeSave() {
   if (!isResetting) saveState(state);
@@ -748,12 +750,12 @@ document.getElementById('minimap-wrap').onclick = () => {
 const QUESTS = [
   {
     title: '1/9 · Первый шаг',
-    desc: 'Добудь 1 любой ресурс (Пробел / Сбор)',
+    desc: () => `Добудь 1 любой ресурс (${mineHint()})`,
     progress: () => `${Math.min(1, state.stats.mined)} / 1`,
     done: () => state.stats.mined >= 1,
     rewardText: '+5🪙',
     reward: () => { state.coins += 5; },
-    hint: 'Подойди к ближайшему дереву, кусту или камню и нажми Пробел (или «Сбор» на телефоне).',
+    hint: () => `Подойди к ближайшему дереву, кусту или камню и нажми ${mineHint()}.`,
   },
   {
     title: '2/9 · Первые припасы',
@@ -766,41 +768,41 @@ const QUESTS = [
   },
   {
     title: '3/9 · Разведка берега',
-    desc: 'Поймай 1 рыбу на причале [E]',
+    desc: () => `Поймай 1 рыбу на причале ${actHint()}`,
     progress: () => `${Math.min(1, state.fishCaught || 0)} / 1`,
     done: () => (state.fishCaught || 0) >= 1,
     rewardText: '+10🪙',
     reward: () => { state.coins += 10; },
-    hint: 'Иди к причалу с лодкой на юго-востоке берега и нажми E, чтобы поймать рыбу.',
+    hint: () => `Иди к причалу с лодкой на юго-востоке берега и нажми ${actHint()}, чтобы поймать рыбу.`,
   },
   {
     title: '4/9 · Тепло очага',
-    desc: 'Подойди к костру и нажми [E]',
+    desc: () => `Подойди к костру и нажми ${actHint()}`,
     progress: () => state.campfireUsed ? '1 / 1' : '0 / 1',
     done: () => !!state.campfireUsed,
     rewardText: '+6🪙, +1 Ягода',
     reward: () => { state.coins += 6; addToInventory(state, 'berries', 1); },
-    hint: 'Костёр находится рядом с домом. Нажми E, чтобы восстановить HP и энергию.',
+    hint: () => `Костёр находится рядом с домом. Нажми ${actHint()}, чтобы восстановить HP и энергию.`,
   },
   {
     title: '5/9 · Первый крафт',
-    desc: 'У Верстака / Плавильни [E] сделай 1 предмет',
+    desc: () => `У Верстака / Плавильни ${actHint()} сделай 1 предмет`,
     progress: () => state.stats.crafted >= 1 || state.craftStarted ? '1 / 1' : '0 / 1',
     done: () => state.stats.crafted >= 1 || state.craftStarted,
     rewardText: '+12🪙',
     reward: () => { state.coins += 12; },
     tab: 'craft',
-    hint: 'Подойди вплотную к Верстаку или Плавильне, нажми E и поставь 1 предмет в очередь.',
+    hint: () => `Подойди вплотную к Верстаку или Плавильне, нажми ${actHint()} и поставь 1 предмет в очередь.`,
   },
   {
     title: '6/9 · Порядок на базе',
-    desc: 'Открой Склад-амбар [E]',
+    desc: () => `Открой Склад-амбар ${actHint()}`,
     progress: () => state.storageOpened ? '1 / 1' : '0 / 1',
     done: () => !!state.storageOpened,
     rewardText: '+10🪙',
     reward: () => { state.coins += 10; },
     tab: 'storage',
-    hint: 'Подойди вплотную к Складу-амбару (левее дома) и нажми E, чтобы разгрузить рюкзак.',
+    hint: () => `Подойди вплотную к Складу-амбару (левее дома) и нажми ${actHint()}, чтобы разгрузить рюкзак.`,
   },
   {
     title: '7/9 · Укрепление базы',
@@ -810,7 +812,7 @@ const QUESTS = [
     rewardText: '+25🪙',
     reward: () => { state.coins += 25; },
     tab: 'house',
-    hint: 'Подойди к Дому, нажми E и улучши его. Откроются Плавильня, Ткацкий станок и Кухня!',
+    hint: () => `Подойди к Дому, нажми ${actHint()} и улучши его. Откроются Плавильня, Ткацкий станок и Кухня!`,
   },
   {
     title: '8/9 · Первый аванпост',
@@ -820,7 +822,7 @@ const QUESTS = [
     rewardText: '+40🪙',
     reward: () => { state.coins += 40; },
     tab: 'outposts',
-    hint: 'Дойди до аванпоста, победи стражей и нажми E для постройки автодобычи.',
+    hint: () => `Дойди до аванпоста, победи стражей и нажми ${actHint()} для постройки автодобычи.`,
   },
   {
     title: '9/9 · Спасение!',
@@ -863,7 +865,7 @@ function checkQuests() {
   } else {
     const q = QUESTS[state.questStep];
     qt.textContent = `🎯 ${q.title}`;
-    qd.textContent = q.desc;
+    qd.textContent = typeof q.desc === 'function' ? q.desc() : q.desc;
     qp.textContent = `${q.progress()} · Награда: ${q.rewardText}`;
   }
 }
@@ -871,7 +873,7 @@ function checkQuests() {
 document.getElementById('quest-tracker').onclick = () => {
   const q = QUESTS[state.questStep];
   if (!q) { toast('Все цели выполнены! Можно свободно обустраивать остров.'); return; }
-  toast(q.hint);
+  toast(typeof q.hint === 'function' ? q.hint() : q.hint);
   if (q.tab && isNearInteract([q.tab === 'craft' ? 'craft' : q.tab === 'market' ? 'market' : q.tab])) {
     openTab(q.tab, true);
   }
@@ -1164,25 +1166,25 @@ function isNearInteract(types, dist = 3.2) {
 function openTab(tab, force = false) {
   if (tab !== 'world' && !force) {
     if (tab === 'house' && !isNearInteract(['house'])) {
-      toast('Подойди к Дому и нажми [E], чтобы войти.');
+      toast(`Подойди к Дому и нажми ${actHint()}, чтобы войти.`);
       return;
     }
     if (tab === 'storage' && !isNearInteract(['storage'])) {
-      toast('Подойди к Складу-амбару и нажми [E].');
+      toast(`Подойди к Складу-амбару и нажми ${actHint()}.`);
       return;
     }
     if (tab === 'craft' && !isNearInteract(['craft'])) {
-      toast('Подойди к Верстаку или Плавильне и нажми [E].');
+      toast(`Подойди к Верстаку или Плавильне и нажми ${actHint()}.`);
       return;
     }
     if ((tab === 'market' || tab === 'orders') && !isNearInteract(['market', 'ferryman'])) {
-      toast('Подойди к Меняле или Лодочнику и нажми [E].');
+      toast(`Подойди к Меняле или Лодочнику и нажми ${actHint()}.`);
       return;
     }
     if (tab === 'outposts') {
       const nearOp = OUTPOSTS.some(o => Math.hypot(o.x - state.player.x, o.y - state.player.y) <= 3.2);
       if (!nearOp) {
-        toast('Подойди к нужному Аванпосту и нажми [E].');
+        toast(`Подойди к нужному Аванпосту и нажми ${actHint()}.`);
         return;
       }
     }
@@ -1591,7 +1593,9 @@ document.getElementById('btn-start').onclick = () => {
   state.started = true;
   splash.style.display = 'none';
   updateHud();
-  toast('Добро пожаловать на Остров! WASD / клик — движение, Пробел — сбор, E — взаимодействие.');
+  toast(isCoarsePointer()
+    ? 'Добро пожаловать! Джойстик — движение, 🏃 — бег, ✊ — действие.'
+    : `Добро пожаловать! ${primaryKey('up')}/${primaryKey('left')}/${primaryKey('down')}/${primaryKey('right')} — движение, ${primaryKey('mine')} — сбор, ${primaryKey('interact')} — действие.`);
 };
 if (state.started) splash.style.display = 'none';
 
