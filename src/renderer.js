@@ -48,6 +48,16 @@ export class Renderer {
     this.barnReady = false;
     this.barnImg.onload = () => { this.barnReady = true; };
 
+    this.smelterImg = new Image();
+    this.smelterImg.src = './assets/smelter.png';
+    this.smelterReady = false;
+    this.smelterImg.onload = () => { this.smelterReady = true; };
+
+    this.workbenchImg = new Image();
+    this.workbenchImg.src = './assets/workbench.png';
+    this.workbenchReady = false;
+    this.workbenchImg.onload = () => { this.workbenchReady = true; };
+
     this.lightCanvas = document.createElement('canvas');
     this.lightCtx = this.lightCanvas.getContext('2d');
 
@@ -445,7 +455,14 @@ export class Renderer {
       ctx.fill();
       this.drawLabel(ctx, 'Костёр [E]', x, y - 38 * z, z);
     } else if (st.type === 'smelter') {
-      this.drawShadow(ctx, x, y + 6 * z, 28 * z, 11 * z);
+      this.drawShadow(ctx, x, y + 6 * z, 32 * z, 12 * z);
+      if (this.smelterReady) {
+        const h = 84 * z;
+        const w = h * (this.smelterImg.width / this.smelterImg.height);
+        ctx.drawImage(this.smelterImg, x - w * 0.5, y - h + 16 * z, w, h);
+        this.drawLabel(ctx, 'Плавильня [E]', x, y - h + 12 * z, z);
+        return;
+      }
       ctx.fillStyle = '#7c7872';
       ctx.strokeStyle = '#2c1d13';
       ctx.lineWidth = 2;
@@ -459,7 +476,14 @@ export class Renderer {
       ctx.fill();
       this.drawLabel(ctx, 'Плавильня [E]', x, y - 54 * z, z);
     } else if (st.type === 'workbench') {
-      this.drawShadow(ctx, x, y + 4 * z, 28 * z, 9 * z);
+      this.drawShadow(ctx, x, y + 4 * z, 30 * z, 10 * z);
+      if (this.workbenchReady) {
+        const h = 64 * z;
+        const w = h * (this.workbenchImg.width / this.workbenchImg.height);
+        ctx.drawImage(this.workbenchImg, x - w * 0.5, y - h + 16 * z, w, h);
+        this.drawLabel(ctx, 'Верстак [E]', x, y - h + 12 * z, z);
+        return;
+      }
       ctx.fillStyle = '#9c6639';
       ctx.strokeStyle = '#2c1d13';
       ctx.lineWidth = 2;
