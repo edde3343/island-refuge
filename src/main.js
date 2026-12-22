@@ -427,6 +427,7 @@ canvas.addEventListener('pointermove', (e) => {
 
 let selectedObj = null;
 let autoMineTarget = null;
+let autoInteractTarget = null;
 canvas.addEventListener('pointerdown', (e) => {
   if (!state.started) return;
   const rect = canvas.getBoundingClientRect();
@@ -437,20 +438,33 @@ canvas.addEventListener('pointerdown', (e) => {
       // Второе нажатие на тот же объект — начинаем движение к нему
       inspectInfo = { ...found, timer: 2.0 };
       moveTarget = { x: found.obj.x, y: found.obj.y };
-      autoMineTarget = (found.obj.drop && !(found.obj.respawnTimer > 0)) ? found.obj : null;
-      if (Math.hypot(found.obj.x - state.player.x, found.obj.y - state.player.y) < 2.2) {
-        performMineOrAttack();
+      if (found.obj.drop && !(found.obj.respawnTimer > 0)) {
+        autoMineTarget = found.obj;
+        autoInteractTarget = null;
+        if (Math.hypot(found.obj.x - state.player.x, found.obj.y - state.player.y) < 2.2) {
+          performMineOrAttack();
+        }
+      } else {
+        autoMineTarget = null;
+        autoInteractTarget = found.obj;
+        if (Math.hypot(found.obj.x - state.player.x, found.obj.y - state.player.y) <= 2.6) {
+          moveTarget = null;
+          autoInteractTarget = null;
+          performInteract();
+        }
       }
     } else {
       // Первое нажатие — только выделение и подпись на 2 секунды
       selectedObj = found.obj;
       autoMineTarget = null;
+      autoInteractTarget = null;
       inspectInfo = { ...found, timer: 2.0 };
     }
     return;
   }
   selectedObj = null;
   autoMineTarget = null;
+  autoInteractTarget = null;
   moveTarget = { x: w.x, y: w.y };
 });
 
@@ -1444,6 +1458,14 @@ function update(dt) {
           if (autoMineTarget.respawnTimer > 0) autoMineTarget = null;
         }
       }
+    }
+  }
+
+  if (autoInteractTarget) {
+    if (Math.hypot(autoInteractTarget.x - p.x, autoInteractTarget.y - p.y) <= 2.6) {
+      moveTarget = null;
+      autoInteractTarget = null;
+      performInteract();
     }
   }
 
