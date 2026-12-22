@@ -514,7 +514,7 @@ export class Renderer {
       this.drawLabel(ctx, 'Верстак [E]', x, y - 34 * z, z);
     } else if (st.type === 'garden') {
       if (this.spr.garden.ready) {
-        const h = 84 * z;
+        const h = 168 * z;
         const w = h * (this.spr.garden.width / this.spr.garden.height);
         ctx.drawImage(this.spr.garden, x - w * 0.5, y - h * 0.52, w, h);
         this.drawLabel(ctx, state.garden.stage === 2 ? 'Урожай! [E]' : 'Грядка [E]', x, y - h * 0.45, z);
