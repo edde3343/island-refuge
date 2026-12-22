@@ -239,6 +239,30 @@ html, body {
   display: flex; align-items: center; justify-content: center;
 }
 
+#btn-settings {
+  width: 38px; height: 38px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px; cursor: pointer; padding: 0;
+}
+#btn-settings:hover { transform: scale(1.06); }
+
+/* Баннер 2-минутного обучения */
+#tutorial-banner {
+  position: fixed; top: 12px; left: 50%; transform: translateX(-50%);
+  z-index: 22; padding: 7px 12px; max-width: min(440px, 92vw);
+  font-size: 12px; line-height: 1.3;
+  border-color: var(--gold);
+}
+.tut-head {
+  display: flex; align-items: center; gap: 8px; justify-content: space-between;
+  margin-bottom: 3px; font-weight: 800; color: var(--gold);
+}
+#tut-timer {
+  background: rgba(44,29,19,0.55); padding: 1px 6px; border-radius: 6px;
+  color: #fff; font-size: 11px;
+}
+#tut-text { color: var(--parchment); font-weight: 600; }
+
 /* Трекер цели и обучения */
 #quest-tracker {
   position: fixed; top: 100px; right: 12px; z-index: 20;

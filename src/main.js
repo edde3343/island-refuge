@@ -4,7 +4,7 @@ import {
 } from './data.js';
 import { generateWorld, isInsideSafeZone } from './world.js';
 import {
-  loadState, saveState, getHouseInfo, getBackpackLimits, getInventoryWeight,
+  SAVE_KEY, loadState, saveState, getHouseInfo, getBackpackLimits, getInventoryWeight,
   getInventorySlotsUsed, getBestToolTier, countInInventory, countTotal,
   canAddToInventory, addToInventory, removeFromInventory, consumeFromTotal,
   addToStorage, dropHeaviestStack, pickDailyOrders,
@@ -527,7 +527,99 @@ document.getElementById('quest-tracker').onclick = () => {
   const q = QUESTS[state.questStep];
   if (!q) { toast('Все цели выполнены! Можно свободно обустраивать остров.'); return; }
   toast(q.hint);
-  if (q.tab) openTab(q.tab);
+  if (q.tab && isNearInteract([q.tab === 'craft' ? 'craft' : q.tab === 'market' ? 'market' : q.tab])) {
+    openTab(q.tab, true);
+  }
+};
+
+// ---------- ОБУЧЕНИЕ НА 2 МИНУТЫ И НАСТРОЙКИ ----------
+const TUTORIAL_STEPS = [
+  { maxT: 120, minT: 95, title: '📘 Шаг 1/5 · Движение', text: 'Используй WASD / стрелки, клик по земле или джойстик. Колесо мыши — зум.' },
+  { maxT: 95, minT: 70, title: '📘 Шаг 2/5 · Добыча ресурсов', text: 'Подойди к дереву, кусту или камню и нажми Пробел (или «Сбор»). Следи за весом рюкзака и энергией!' },
+  { maxT: 70, minT: 45, title: '📘 Шаг 3/5 · Костёр и еда', text: 'Подойди к костру и нажми E, чтобы восстановить HP и энергию. Еда в поясе (1–8) тоже лечит.' },
+  { maxT: 45, minT: 20, title: '📘 Шаг 4/5 · Постройки только через [E]', text: 'Взаимодействовать с Домом, Складом, Верстаком, Плавильней и Менялой можно только вплотную через [E]!' },
+  { maxT: 20, minT: 0, title: '📘 Шаг 5/5 · Ночь и главная цель', text: 'Ночью включай фонарь [F], уклоняйся рывком [Shift]. Цель: улучши Дом до Ур.5 и подай «Радиосигнал»!' },
+];
+
+let tutRemaining = state.tutorialDone ? 0 : 120;
+const tutBanner = document.getElementById('tutorial-banner');
+const tutTitle = document.getElementById('tut-step-title');
+const tutTimer = document.getElementById('tut-timer');
+const tutText = document.getElementById('tut-text');
+
+document.getElementById('tut-skip').onclick = () => {
+  tutRemaining = 0;
+  state.tutorialDone = true;
+  tutBanner.style.display = 'none';
+  saveState(state);
+  toast('Обучение пропущено. Его можно снова включить в настройках ⚙️.');
+};
+
+function updateTutorial(dt) {
+  if (tutRemaining <= 0) {
+    tutBanner.style.display = 'none';
+    return;
+  }
+  tutRemaining = Math.max(0, tutRemaining - dt);
+  tutBanner.style.display = 'block';
+  const m = Math.floor(tutRemaining / 60);
+  const s = Math.floor(tutRemaining % 60).toString().padStart(2, '0');
+  tutTimer.textContent = `${m}:${s}`;
+  const step = TUTORIAL_STEPS.find(st => tutRemaining <= st.maxT && tutRemaining > st.minT) || TUTORIAL_STEPS[TUTORIAL_STEPS.length - 1];
+  tutTitle.textContent = step.title;
+  tutText.textContent = step.text;
+  if (tutRemaining <= 0) {
+    state.tutorialDone = true;
+    saveState(state);
+    toast('Обучение завершено! Удачи на острове!');
+  }
+}
+
+document.getElementById('btn-settings').onclick = () => {
+  activeTab = 'settings';
+  overlay.classList.add('open');
+  panelTitle.textContent = '⚙️ Настройки игры';
+  panelBody.innerHTML = `
+    <div class="card" style="margin-bottom:10px;">
+      <div class="card-title">🎥 Масштаб камеры</div>
+      <div class="row">
+        <input id="set-zoom" type="range" min="0.65" max="1.85" step="0.05" value="${cam.zoom.toFixed(2)}" style="flex:1;" />
+        <b id="set-zoom-val">${Math.round(cam.zoom * 100)}%</b>
+      </div>
+    </div>
+    <div class="card" style="margin-bottom:10px;">
+      <div class="card-title">📘 Обучение</div>
+      <div class="card-sub">Пошаговое обучение основным механикам с таймером на 2 минуты.</div>
+      <div class="row">
+        <button class="btn green" id="btn-replay-tut">Запустить обучение (2 мин)</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">🔄 Рестарт игры</div>
+      <div class="card-sub">Полностью сбросить прогресс и начать выживание с чистого листа.</div>
+      <div class="row">
+        <button class="btn danger" id="btn-restart-game">Начать заново (сбросить сохранение)</button>
+      </div>
+    </div>
+  `;
+  const zInput = document.getElementById('set-zoom');
+  const zVal = document.getElementById('set-zoom-val');
+  zInput.oninput = () => {
+    cam.zoom = parseFloat(zInput.value);
+    zVal.textContent = `${Math.round(cam.zoom * 100)}%`;
+  };
+  document.getElementById('btn-replay-tut').onclick = () => {
+    tutRemaining = 120;
+    state.tutorialDone = false;
+    openTab('world');
+    toast('Обучение запущено на 2 минуты!');
+  };
+  document.getElementById('btn-restart-game').onclick = () => {
+    if (confirm('Точно сбросить весь прогресс и начать игру заново?')) {
+      localStorage.removeItem(SAVE_KEY);
+      location.reload();
+    }
+  };
 };
 
 // ---------- HUD И ВКЛАДКИ ----------
@@ -1010,6 +1102,7 @@ function loop(ts) {
 }
 
 function update(dt) {
+  updateTutorial(dt);
   const p = state.player;
   // Время суток (полный цикл ~3.5 минуты)
   state.timeOfDay += dt / 210;
