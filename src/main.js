@@ -665,26 +665,28 @@ function openBackpack() {
   const slots = getInventorySlotsUsed(state);
   panelTitle.textContent = `🎒 Рюкзак (${slots}/${limits.maxSlots} слотов · ${wKg}/${maxKg} кг)`;
 
-  const cards = state.inventory.map(s => {
+  const tiles = state.inventory.map(s => {
     const it = ITEMS[s.id];
     if (!it) return '';
     const stackKg = ((it.weight * s.qty) / 1000).toFixed(2);
     const useBtn = it.cat === 'food'
-      ? `<button class="btn green" data-bp-use="${s.id}">Съесть (+${it.heal || 0} HP / +${it.energy || 0} ⚡)</button>`
+      ? `<button class="btn green" data-bp-use="${s.id}" title="+${it.heal || 0} HP / +${it.energy || 0} ⚡">Съесть</button>`
       : s.id === 'lantern'
-        ? `<button class="btn gold" data-bp-use="${s.id}">${state.player.lanternOn ? 'Выключить фонарь' : 'Включить фонарь'}</button>`
+        ? `<button class="btn gold" data-bp-use="${s.id}">${state.player.lanternOn ? 'Выкл.' : 'Вкл.'}</button>`
         : '';
     const dropBtn = (it.cat !== 'tool' && it.cat !== 'armor')
       ? `<button class="btn danger" data-bp-drop="${s.id}">Выбросить</button>`
       : '';
-    return `<div class="card">
-      <div class="card-title">${it.icon} ${it.name} ×${s.qty}</div>
-      <div class="card-sub">Вес: ${stackKg} кг</div>
-      <div class="row">${useBtn}${dropBtn}</div>
+    return `<div class="item-tile">
+      <span class="item-tile-qty">×${s.qty}</span>
+      <div class="item-tile-icon">${it.icon}</div>
+      <div class="item-tile-name">${it.name}</div>
+      <div class="item-tile-weight">${stackKg} кг</div>
+      ${(useBtn || dropBtn) ? `<div class="item-tile-actions">${useBtn}${dropBtn}</div>` : ''}
     </div>`;
   }).join('') || '<div class="card-sub">Рюкзак пуст</div>';
 
-  panelBody.innerHTML = `<div class="grid-cards">${cards}</div>`;
+  panelBody.innerHTML = `<div class="tile-grid">${tiles}</div>`;
 
   panelBody.querySelectorAll('[data-bp-use]').forEach(btn => {
     btn.onclick = () => {
@@ -905,16 +907,24 @@ function renderTab() {
     panelTitle.textContent = '📦 Рюкзак и Склад';
     const invHtml = state.inventory.map(s => {
       const it = ITEMS[s.id];
-      return `<div class="card"><div class="card-title">${it.icon} ${it.name} ×${s.qty}</div>
-        <div class="card-sub">Вес: ${((it.weight * s.qty) / 1000).toFixed(2)} кг</div>
-        <button class="btn" data-to-storage="${s.id}">На склад →</button></div>`;
+      return `<div class="item-tile">
+        <span class="item-tile-qty">×${s.qty}</span>
+        <div class="item-tile-icon">${it.icon}</div>
+        <div class="item-tile-name">${it.name}</div>
+        <div class="item-tile-weight">${((it.weight * s.qty) / 1000).toFixed(2)} кг</div>
+        <div class="item-tile-actions"><button class="btn" data-to-storage="${s.id}">На склад →</button></div>
+      </div>`;
     }).join('') || '<div class="card-sub">Рюкзак пуст</div>';
 
     const stHtml = Object.entries(state.storage).map(([id, q]) => {
       const it = ITEMS[id];
       if (!it) return '';
-      return `<div class="card"><div class="card-title">${it.icon} ${it.name} ×${q}</div>
-        <button class="btn green" data-to-inv="${id}">← В рюкзак</button></div>`;
+      return `<div class="item-tile">
+        <span class="item-tile-qty">×${q}</span>
+        <div class="item-tile-icon">${it.icon}</div>
+        <div class="item-tile-name">${it.name}</div>
+        <div class="item-tile-actions"><button class="btn green" data-to-inv="${id}">← Взять</button></div>
+      </div>`;
     }).join('') || '<div class="card-sub">Склад пуст</div>';
 
     panelBody.innerHTML = `
@@ -922,9 +932,9 @@ function renderTab() {
         <b>Рюкзак</b>
         <button class="btn gold" id="btn-deposit-res">Сложить все ресурсы</button>
       </div>
-      <div class="grid-cards" style="margin-bottom:14px;">${invHtml}</div>
+      <div class="tile-grid" style="margin-bottom:14px;">${invHtml}</div>
       <div style="margin-bottom:8px;"><b>Склад-амбар</b></div>
-      <div class="grid-cards">${stHtml}</div>
+      <div class="tile-grid">${stHtml}</div>
     `;
     document.getElementById('btn-deposit-res').onclick = () => {
       for (let i = state.inventory.length - 1; i >= 0; i--) {
