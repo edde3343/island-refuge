@@ -133,6 +133,13 @@ function performMineOrAttack() {
     if (d < bestEDist) { bestEDist = d; bestEnemy = e; }
   }
   if (bestEnemy) {
+    if (p.energy < 8) {
+      toast('Мало энергии для удара (нужно 8)! Отдохни у костра или на кровати.');
+      return;
+    }
+    p.facing = bestEnemy.x >= p.x ? 1 : -1;
+    p.energy = Math.max(0, p.energy - 8);
+    sfx.hit();
     const dmg = 14 + getBestToolTier(state) * 6;
     bestEnemy.hp -= dmg;
     bestEnemy.hitTimer = 0.2;
