@@ -29,7 +29,7 @@ export class Renderer {
     this.heroImg.onload = () => { this.heroReady = true; };
 
     this.heroWalkImg = new Image();
-    this.heroWalkImg.src = './assets/hero_walk.png';
+    this.heroWalkImg.src = './assets/hero_walk.png?v=17';
     this.heroWalkReady = false;
     this.heroWalkImg.onload = () => { this.heroWalkReady = true; };
 
@@ -346,11 +346,12 @@ export class Renderer {
     ctx.rotate(tilt);
     ctx.scale(p.facing < 0 ? -1 : 1, 1);
 
-    if (p.isMoving && this.heroWalkReady) {
+    const walkLoaded = this.heroWalkImg.complete && this.heroWalkImg.naturalWidth > 0;
+    if (p.isMoving && walkLoaded) {
       const frames = 5;
-      const frame = Math.floor(p.walkPhase * 8) % frames;
-      const fw = this.heroWalkImg.width / frames;
-      const fh = this.heroWalkImg.height;
+      const frame = Math.floor(p.walkPhase * 9) % frames;
+      const fw = this.heroWalkImg.naturalWidth / frames;
+      const fh = this.heroWalkImg.naturalHeight;
       const h = 86 * z;
       const w = h * (fw / fh);
       ctx.drawImage(this.heroWalkImg, frame * fw, 0, fw, fh, -w * 0.5, -h + 8 * z, w, h);

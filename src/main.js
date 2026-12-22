@@ -9,7 +9,7 @@ import {
   canAddToInventory, addToInventory, removeFromInventory, consumeFromTotal,
   addToStorage, dropHeaviestStack, pickDailyOrders,
 } from './state.js';
-import { Renderer } from './renderer.js';
+import { Renderer } from './renderer.js?v=17';
 import { sfx } from './audio.js';
 
 const canvas = document.getElementById('gameCanvas');
