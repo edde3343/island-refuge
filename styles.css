@@ -276,26 +276,25 @@ html, body {
 
 /* Мобильные контролы */
 #mobile-controls { display: none; position: fixed; inset: 0; pointer-events: none; z-index: 25; }
-#joystick-base {
-  position: fixed; bottom: 86px; left: 18px; width: 96px; height: 96px;
-  border-radius: 50%; background: rgba(44,29,19,0.28); border: 2px solid rgba(246,235,212,0.5);
-  pointer-events: auto; touch-action: none; opacity: 1;
-}
-#joystick-knob {
-  position: absolute; top: 28px; left: 28px; width: 40px; height: 40px;
-  border-radius: 50%; background: rgba(246,235,212,0.82); border: 2px solid var(--ink);
-  opacity: 1;
+#joystick-zone {
+  position: fixed; bottom: 72px; left: 0; width: 46vw; height: 42vh;
+  pointer-events: auto; touch-action: none;
 }
 #mobile-actions {
-  position: fixed; bottom: 118px; right: 16px;
-  display: grid; grid-template-columns: repeat(2, 54px); gap: 8px;
+  position: fixed; bottom: 96px; right: 18px;
+  display: flex; gap: 12px; align-items: center;
   pointer-events: auto;
 }
 .mob-btn {
-  width: 54px; height: 54px; border-radius: 50%;
-  border: 2.5px solid var(--ink); background: rgba(143, 89, 52, 0.9);
-  color: var(--parchment); font-weight: 800; font-size: 11px;
+  width: 64px; height: 64px; border-radius: 50%;
+  border: 2.5px solid var(--ink); background: rgba(143, 89, 52, 0.92);
+  color: var(--parchment); font-weight: 800; font-size: 28px;
   display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 4px 10px rgba(44, 29, 19, 0.45);
+}
+.mob-btn.active {
+  background: var(--gold); color: var(--ink);
+  box-shadow: 0 0 12px rgba(240, 185, 64, 0.85);
 }
 
 #btn-settings {
@@ -359,8 +358,8 @@ html, body {
   #hotbar { gap: 4px; padding: 4px 6px; }
   #tabs { gap: 3px; }
   .tab-btn { padding: 5px 8px; font-size: 10px; }
-  #joystick-base { bottom: 160px; left: 14px; width: 88px; height: 88px; }
+  #joystick-base { bottom: 96px; left: 14px; width: 88px; height: 88px; }
   #joystick-knob { top: 24px; left: 24px; width: 40px; height: 40px; }
-  #mobile-actions { bottom: 160px; right: 12px; grid-template-columns: repeat(2, 50px); gap: 7px; }
-  .mob-btn { width: 50px; height: 50px; font-size: 10px; }
+  #mobile-actions { bottom: 96px; right: 14px; display: flex; gap: 10px; }
+  .mob-btn { width: 60px; height: 60px; font-size: 26px; }
 }

@@ -384,34 +384,44 @@ canvas.addEventListener('pointerdown', (e) => {
   }
 });
 
-// Мобильный джойстик
-const joyBase = document.getElementById('joystick-base');
-const joyKnob = document.getElementById('joystick-knob');
-let joyActive = false;
-joyBase.addEventListener('pointerdown', (e) => { joyActive = true; e.stopPropagation(); });
-window.addEventListener('pointermove', (e) => {
-  if (!joyActive) return;
-  const r = joyBase.getBoundingClientRect();
-  const dx = e.clientX - (r.left + r.width / 2);
-  const dy = e.clientY - (r.top + r.height / 2);
-  const dist = Math.min(34, Math.hypot(dx, dy));
-  const ang = Math.atan2(dy, dx);
-  joyVec.x = Math.cos(ang) * (dist / 34);
-  joyVec.y = Math.sin(ang) * (dist / 34);
-  joyKnob.style.transform = `translate(${joyVec.x * 28}px, ${joyVec.y * 28}px)`;
-});
-window.addEventListener('pointerup', () => {
-  joyActive = false;
-  joyVec.x = 0; joyVec.y = 0;
-  joyKnob.style.transform = 'translate(0,0)';
-});
-document.getElementById('mob-mine').onclick = performMineOrAttack;
-document.getElementById('mob-dash').onclick = performDash;
-document.getElementById('mob-interact').onclick = performInteract;
-document.getElementById('mob-lantern').onclick = () => {
-  state.player.lanternOn = !state.player.lanternOn;
-  toast(state.player.lanternOn ? 'Фонарь включён' : 'Фонарь выключен');
-};
+// Мобильный джойстик (nipplejs)
+const joyZone = document.getElementById('joystick-zone');
+if (joyZone && window.nipplejs) {
+  const manager = window.nipplejs.create({
+    zone: joyZone,
+    mode: 'dynamic',
+    color: '#f6ebd4',
+    size: 100,
+    multitouch: false,
+  });
+  manager.on('move', (_evt, data) => {
+    if (!data || !data.vector) return;
+    // nipplejs vector.y положительный вверх, в Canvas — вниз
+    joyVec.x = Math.max(-1, Math.min(1, data.vector.x));
+    joyVec.y = Math.max(-1, Math.min(1, -data.vector.y));
+  });
+  manager.on('end', () => {
+    joyVec.x = 0;
+    joyVec.y = 0;
+  });
+}
+let isRunning = false;
+const mobRunBtn = document.getElementById('mob-run');
+if (mobRunBtn) {
+  mobRunBtn.onclick = () => {
+    isRunning = !isRunning;
+    mobRunBtn.classList.toggle('active', isRunning);
+    if (isRunning && state.player.energy < 2) {
+      isRunning = false;
+      mobRunBtn.classList.remove('active');
+      toast('Мало энергии для бега!');
+    }
+  };
+}
+const mobActionBtn = document.getElementById('mob-action');
+if (mobActionBtn) {
+  mobActionBtn.onclick = performInteract;
+}
 
 document.getElementById('btn-drop-heavy').onclick = () => {
   const dropped = dropHeaviestStack(state);
@@ -1267,7 +1277,12 @@ function update(dt) {
   // Движение игрока
   const limits = getBackpackLimits(state);
   const weightRatio = getInventoryWeight(state) / limits.maxWeight;
-  const speed = 4.6 * (weightRatio > 1 ? 0.58 : weightRatio >= 0.75 ? 0.8 : 1);
+  const canRun = isRunning && weightRatio <= 1 && p.energy > 1;
+  if (isRunning && !canRun) {
+    isRunning = false;
+    if (mobRunBtn) mobRunBtn.classList.remove('active');
+  }
+  const speed = 4.6 * (weightRatio > 1 ? 0.58 : weightRatio >= 0.75 ? 0.8 : 1) * (canRun ? 1.55 : 1);
 
   let vx = 0, vy = 0;
   if (p.dashTimer > 0) {
@@ -1302,7 +1317,8 @@ function update(dt) {
   if (Math.abs(vx) > 0.15) p.facing = vx > 0 ? 1 : -1;
   p.isMoving = Math.hypot(vx, vy) > 0.2;
   if (p.isMoving) {
-    p.walkPhase += dt * 1.4;
+    p.walkPhase += dt * (isRunning ? 2.2 : 1.4);
+    if (isRunning) p.energy = Math.max(0, p.energy - dt * 4.5);
     if (restMode && restTimer > 0) {
       restMode = null;
       restTimer = 0;

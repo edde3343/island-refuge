@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>ОСТРОВ: Последнее убежище</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏝️</text></svg>" />
-  <link rel="stylesheet" href="./styles.css?v=11" />
+  <link rel="stylesheet" href="./styles.css?v=15" />
 </head>
 <body>
   <canvas id="gameCanvas"></canvas>
@@ -70,12 +70,10 @@
 
   <!-- Мобильное управление -->
   <div id="mobile-controls">
-    <div id="joystick-base"><div id="joystick-knob"></div></div>
+    <div id="joystick-zone"></div>
     <div id="mobile-actions">
-      <button class="mob-btn" id="mob-mine">Сбор</button>
-      <button class="mob-btn" id="mob-dash">Рывок</button>
-      <button class="mob-btn" id="mob-interact">E</button>
-      <button class="mob-btn" id="mob-lantern">Фонарь</button>
+      <button class="mob-btn" id="mob-run" title="Бег" aria-label="Бег">🏃</button>
+      <button class="mob-btn" id="mob-action" title="Действие / Удар" aria-label="Действие">✊</button>
     </div>
   </div>
 
@@ -102,6 +100,7 @@
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=14"></script>
+  <script src="./vendor/nipplejs.min.js"></script>
+  <script type="module" src="./src/main.js?v=16"></script>
 </body>
 </html>
