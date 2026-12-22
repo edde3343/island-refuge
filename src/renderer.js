@@ -28,6 +28,21 @@ export class Renderer {
     this.heroReady = false;
     this.heroImg.onload = () => { this.heroReady = true; };
 
+    this.cabinImg = new Image();
+    this.cabinImg.src = './assets/cabin.png';
+    this.cabinReady = false;
+    this.cabinImg.onload = () => { this.cabinReady = true; };
+
+    this.pineImg = new Image();
+    this.pineImg.src = './assets/pine_tree.png';
+    this.pineReady = false;
+    this.pineImg.onload = () => { this.pineReady = true; };
+
+    this.campfireImg = new Image();
+    this.campfireImg.src = './assets/campfire.png';
+    this.campfireReady = false;
+    this.campfireImg.onload = () => { this.campfireReady = true; };
+
     this.lightCanvas = document.createElement('canvas');
     this.lightCtx = this.lightCanvas.getContext('2d');
 
@@ -291,6 +306,13 @@ export class Renderer {
       const scale = 1 + (lvl - 1) * 0.08;
       const sz = z * scale;
       this.drawShadow(ctx, x, y + 10 * sz, 62 * sz, 22 * sz);
+      if (this.cabinReady) {
+        const h = 138 * sz;
+        const w = h * (this.cabinImg.width / this.cabinImg.height);
+        ctx.drawImage(this.cabinImg, x - w * 0.5, y - h + 22 * sz, w, h);
+        this.drawLabel(ctx, `Дом Ур.${lvl} [E]`, x, y - h + 14 * sz, z);
+        return;
+      }
       // Стены
       ctx.fillStyle = '#8f5934';
       ctx.strokeStyle = '#2c1d13';
@@ -353,6 +375,14 @@ export class Renderer {
       this.drawLabel(ctx, 'Склад [E]', x, y - 72 * z, z);
     } else if (st.type === 'campfire') {
       this.drawShadow(ctx, x, y + 2 * z, 26 * z, 10 * z);
+      if (this.campfireReady) {
+        const fl = 1 + Math.sin(this.time * 9) * 0.035;
+        const h = 62 * z * fl;
+        const w = h * (this.campfireImg.width / this.campfireImg.height);
+        ctx.drawImage(this.campfireImg, x - w * 0.5, y - h + 14 * z, w, h);
+        this.drawLabel(ctx, 'Костёр [E]', x, y - h + 8 * z, z);
+        return;
+      }
       // Камни вокруг
       ctx.fillStyle = '#8b857c';
       ctx.strokeStyle = '#2c1d13';
@@ -475,7 +505,13 @@ export class Renderer {
     const shake = n.hitTimer > 0 ? Math.sin(this.time * 40) * 3 * z : 0;
     const ox = x + shake;
     if (n.type === 'tree') {
-      this.drawShadow(ctx, x, y + 3 * z, 22 * z, 8 * z);
+      this.drawShadow(ctx, x, y + 3 * z, 24 * z, 9 * z);
+      if (this.pineReady) {
+        const h = 86 * z;
+        const w = h * (this.pineImg.width / this.pineImg.height);
+        ctx.drawImage(this.pineImg, ox - w * 0.5, y - h + 10 * z, w, h);
+        return;
+      }
       ctx.fillStyle = '#6b4226';
       ctx.strokeStyle = '#2c1d13';
       ctx.lineWidth = 2;
