@@ -426,6 +426,7 @@ canvas.addEventListener('pointermove', (e) => {
 });
 
 let selectedObj = null;
+let autoMineTarget = null;
 canvas.addEventListener('pointerdown', (e) => {
   if (!state.started) return;
   const rect = canvas.getBoundingClientRect();
@@ -436,17 +437,20 @@ canvas.addEventListener('pointerdown', (e) => {
       // Второе нажатие на тот же объект — начинаем движение к нему
       inspectInfo = { ...found, timer: 2.0 };
       moveTarget = { x: found.obj.x, y: found.obj.y };
+      autoMineTarget = (found.obj.drop && !(found.obj.respawnTimer > 0)) ? found.obj : null;
       if (Math.hypot(found.obj.x - state.player.x, found.obj.y - state.player.y) < 2.2) {
         performMineOrAttack();
       }
     } else {
       // Первое нажатие — только выделение и подпись на 2 секунды
       selectedObj = found.obj;
+      autoMineTarget = null;
       inspectInfo = { ...found, timer: 2.0 };
     }
     return;
   }
   selectedObj = null;
+  autoMineTarget = null;
   moveTarget = { x: w.x, y: w.y };
 });
 
@@ -1423,6 +1427,23 @@ function update(dt) {
       restMode = null;
       restTimer = 0;
       toast('Отдых прерван.');
+    }
+  }
+
+  if (autoMineTarget) {
+    if (autoMineTarget.respawnTimer > 0) {
+      autoMineTarget = null;
+    } else if (Math.hypot(autoMineTarget.x - p.x, autoMineTarget.y - p.y) <= 2.1) {
+      moveTarget = null;
+      if (p.mineAnim <= 0) {
+        if (p.energy < 10) {
+          performMineOrAttack();
+          autoMineTarget = null;
+        } else {
+          performMineOrAttack();
+          if (autoMineTarget.respawnTimer > 0) autoMineTarget = null;
+        }
+      }
     }
   }
 
