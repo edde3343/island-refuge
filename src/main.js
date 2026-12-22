@@ -1,0 +1,1086 @@
+import {
+  MAP_SIZE, BIOMES, ITEMS, STATIONS, RECIPES, HOUSE_LEVELS,
+  OUTPOSTS, BARTER_OFFERS, FURNITURE_ITEMS, FINAL_REQUIREMENT,
+} from './data.js';
+import { generateWorld, isInsideSafeZone } from './world.js';
+import {
+  loadState, saveState, getHouseInfo, getBackpackLimits, getInventoryWeight,
+  getInventorySlotsUsed, getBestToolTier, countInInventory, countTotal,
+  canAddToInventory, addToInventory, removeFromInventory, consumeFromTotal,
+  addToStorage, dropHeaviestStack, pickDailyOrders,
+} from './state.js';
+import { Renderer } from './renderer.js';
+
+const canvas = document.getElementById('gameCanvas');
+const minimapCanvas = document.getElementById('minimapCanvas');
+const world = generateWorld();
+const state = loadState();
+const renderer = new Renderer(canvas, minimapCanvas, world);
+
+const cam = { x: state.player.x, y: state.player.y, zoom: 1.0 };
+const keys = {};
+let moveTarget = null;
+let enemies = [];
+let particles = [];
+let popups = [];
+let activeTab = 'world';
+let activeStation = 'hand';
+let fpsFrames = 0;
+let fpsTime = 0;
+let fpsVal = 60;
+let autosaveTimer = 0;
+let smokeTimer = 0;
+let joyVec = { x: 0, y: 0 };
+
+// Спавним стражей у непостроенных аванпостов
+for (const o of OUTPOSTS) {
+  const op = state.outposts[o.id];
+  if (op && op.level === 0 && op.guardiansLeft > 0) {
+    for (let i = 0; i < op.guardiansLeft; i++) {
+      enemies.push({
+        id: `guard_${o.id}_${i}`,
+        type: o.guardian,
+        outpostId: o.id,
+        x: o.x + (i - 0.5) * 2.2,
+        y: o.y + 1.8,
+        hp: 45,
+        maxHp: 45,
+        speed: 1.9,
+        telegraph: 0,
+        cooldown: 1.0,
+        hitTimer: 0,
+      });
+    }
+  }
+}
+
+function resize() {
+  renderer.resize(window.innerWidth, window.innerHeight);
+}
+window.addEventListener('resize', resize);
+resize();
+
+// UI Helpers
+const toastBox = document.getElementById('toasts');
+function toast(msg) {
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.textContent = msg;
+  toastBox.appendChild(el);
+  setTimeout(() => el.remove(), 2600);
+}
+
+function addPopup(x, y, text, color = '#f6ebd4') {
+  popups.push({ x, y, text, color, life: 1.1, maxLife: 1.1 });
+}
+
+function spawnSparks(x, y, color = '#ffd266', count = 8) {
+  for (let i = 0; i < count; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const sp = 0.8 + Math.random() * 2.2;
+    particles.push({
+      x, y,
+      vx: Math.cos(a) * sp,
+      vy: Math.sin(a) * sp - 1.2,
+      color,
+      size: 2 + Math.random() * 2.5,
+      life: 0.35 + Math.random() * 0.25,
+      maxLife: 0.6,
+    });
+  }
+}
+
+function getCurrentBiomeId() {
+  const tx = Math.max(0, Math.min(MAP_SIZE - 1, Math.floor(state.player.x)));
+  const ty = Math.max(0, Math.min(MAP_SIZE - 1, Math.floor(state.player.y)));
+  return world.biomes[ty * MAP_SIZE + tx] || 'beach';
+}
+
+function isWalkable(wx, wy) {
+  const tx = Math.floor(wx);
+  const ty = Math.floor(wy);
+  if (tx < 1 || ty < 1 || tx >= MAP_SIZE - 1 || ty >= MAP_SIZE - 1) return false;
+  return world.tiles[ty * MAP_SIZE + tx] !== 'water';
+}
+
+function formatCost(costObj) {
+  return Object.entries(costObj || {}).map(([id, q]) => {
+    const it = ITEMS[id];
+    const have = countTotal(state, id);
+    return `${it ? it.icon : ''} ${it ? it.name : id}: ${have}/${q}`;
+  }).join(' · ');
+}
+
+function canAfford(costObj) {
+  return Object.entries(costObj || {}).every(([id, q]) => countTotal(state, id) >= q);
+}
+
+// ---------- ДЕЙСТВИЯ ИГРОКА ----------
+function performMineOrAttack() {
+  const p = state.player;
+  if (p.mineAnim > 0) return;
+  p.mineAnim = 0.28;
+
+  // Сначала проверяем врагов рядом
+  let bestEnemy = null;
+  let bestEDist = 2.4;
+  for (const e of enemies) {
+    const d = Math.hypot(e.x - p.x, e.y - p.y);
+    if (d < bestEDist) { bestEDist = d; bestEnemy = e; }
+  }
+  if (bestEnemy) {
+    const dmg = 14 + getBestToolTier(state) * 6;
+    bestEnemy.hp -= dmg;
+    bestEnemy.hitTimer = 0.2;
+    spawnSparks(bestEnemy.x, bestEnemy.y - 0.3, '#ff7b54', 7);
+    addPopup(bestEnemy.x, bestEnemy.y - 0.8, `-${dmg}`, '#ff9473');
+    if (bestEnemy.hp <= 0) {
+      enemies = enemies.filter(x => x !== bestEnemy);
+      state.stats.enemiesDefeated++;
+      addToInventory(state, 'hide', 1);
+      addPopup(bestEnemy.x, bestEnemy.y - 1.1, '+1 Шкура', '#ffd966');
+      if (bestEnemy.outpostId) {
+        const op = state.outposts[bestEnemy.outpostId];
+        if (op) op.guardiansLeft = Math.max(0, op.guardiansLeft - 1);
+      }
+      toast('Зверь побеждён! +1 Шкура');
+    }
+    return;
+  }
+
+  // Ищем ресурсную ноду
+  let bestNode = null;
+  let bestDist = 2.3;
+  for (const n of world.nodes) {
+    if (n.respawnTimer > 0) continue;
+    const d = Math.hypot(n.x - p.x, n.y - p.y);
+    if (d < bestDist) { bestDist = d; bestNode = n; }
+  }
+  if (!bestNode) {
+    // Попытка порыбачить у причала
+    const pier = world.structures.find(s => s.type === 'pier');
+    if (pier && Math.hypot(pier.x - p.x, pier.y - p.y) < 3.2) {
+      fishAtPier();
+    }
+    return;
+  }
+
+  // Строгая проверка ДО добычи: энергия, уровень инструмента, место и вес
+  if (p.energy < 4) {
+    toast('Мало энергии! Поешь или отдохни у костра.');
+    return;
+  }
+  const toolTier = getBestToolTier(state);
+  if (toolTier < bestNode.tier) {
+    toast(`Нужна кирка уровня ${bestNode.tier} для «${bestNode.name}»!`);
+    return;
+  }
+  const previewDrop = Object.entries(bestNode.drop).find(([, q]) => q > 0);
+  if (previewDrop && !canAddToInventory(state, previewDrop[0], 1, false)) {
+    toast('Рюкзак полон или перегружен! Сложи вещи на склад.');
+    return;
+  }
+
+  p.facing = bestNode.x >= p.x ? 1 : -1;
+  p.energy = Math.max(0, p.energy - 4);
+  bestNode.hp -= 1 + Math.max(0, toolTier - 1);
+  bestNode.hitTimer = 0.22;
+  spawnSparks(bestNode.x, bestNode.y - 0.3, bestNode.type === 'tree' ? '#b88b5a' : '#ffd266', 8);
+
+  if (bestNode.hp <= 0) {
+    bestNode.respawnTimer = 45;
+    bestNode.hp = bestNode.maxHp;
+    state.stats.mined++;
+    for (const [itemId, qty] of Object.entries(bestNode.drop)) {
+      if (qty <= 0) continue;
+      const added = addToInventory(state, itemId, qty);
+      if (added > 0) {
+        const it = ITEMS[itemId];
+        addPopup(bestNode.x, bestNode.y - 0.9, `+${added} ${it ? it.icon : ''}`, '#ffe28a');
+      } else {
+        // Остаток в ящик
+        state.droppedCrates.push({
+          id: `crate_${Date.now()}`,
+          x: bestNode.x, y: bestNode.y,
+          items: { [itemId]: qty },
+        });
+      }
+    }
+    updateHud();
+  }
+}
+
+function fishAtPier() {
+  if (state.player.energy < 6) { toast('Мало энергии для рыбалки!'); return; }
+  if (!canAddToInventory(state, 'fish', 1, false)) { toast('Нет места в рюкзаке!'); return; }
+  state.player.energy -= 6;
+  addToInventory(state, 'fish', 1);
+  addPopup(state.player.x, state.player.y - 1.0, '+1 🐟 Рыба', '#9ef0ff');
+  toast('Поймана свежая рыба!');
+  updateHud();
+}
+
+function performDash() {
+  const p = state.player;
+  const limits = getBackpackLimits(state);
+  if (getInventoryWeight(state) > limits.maxWeight) {
+    toast('Перегруз! Рывок заблокирован.');
+    return;
+  }
+  if (p.dashCooldown > 0 || p.energy < 10) return;
+  let dx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joyVec.x;
+  let dy = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0) + joyVec.y;
+  const len = Math.hypot(dx, dy);
+  if (len < 0.1) { dx = p.facing; dy = 0; }
+  else { dx /= len; dy /= len; }
+  p.dashDx = dx; p.dashDy = dy;
+  p.dashTimer = 0.18;
+  p.dashCooldown = 1.1;
+  p.energy = Math.max(0, p.energy - 10);
+}
+
+function performInteract() {
+  const p = state.player;
+  // Потерянный мешок
+  if (state.lostBag && Math.hypot(state.lostBag.x - p.x, state.lostBag.y - p.y) < 2.2) {
+    for (const [id, q] of Object.entries(state.lostBag.items)) {
+      const added = addToInventory(state, id, q);
+      if (added < q) addToStorage(state, id, q - added);
+    }
+    state.lostBag = null;
+    toast('Потерянный мешок возвращён!');
+    updateHud();
+    return;
+  }
+  // Ящики на земле
+  for (let i = state.droppedCrates.length - 1; i >= 0; i--) {
+    const c = state.droppedCrates[i];
+    if (Math.hypot(c.x - p.x, c.y - p.y) < 2.2) {
+      for (const [id, q] of Object.entries(c.items)) {
+        const added = addToInventory(state, id, q);
+        if (added < q) addToStorage(state, id, q - added);
+      }
+      state.droppedCrates.splice(i, 1);
+      toast('Ящик подобран!');
+      updateHud();
+      return;
+    }
+  }
+  // Аванпосты
+  for (const o of OUTPOSTS) {
+    if (Math.hypot(o.x - p.x, o.y - p.y) < 2.8) {
+      openTab('outposts');
+      return;
+    }
+  }
+  // Постройки базы
+  let near = null;
+  let best = 2.8;
+  for (const st of world.structures) {
+    const d = Math.hypot(st.x - p.x, st.y - p.y);
+    if (d < best) { best = d; near = st; }
+  }
+  if (!near) { performMineOrAttack(); return; }
+
+  if (near.interact === 'campfire') {
+    p.hp = p.maxHp;
+    p.energy = p.maxEnergy;
+    toast('Вы согрелись у костра! HP и энергия восстановлены.');
+    spawnSparks(near.x, near.y - 0.5, '#ffd966', 10);
+    updateHud();
+  } else if (near.interact === 'garden') {
+    if (state.garden.stage === 2) {
+      addToInventory(state, 'berries', 4);
+      addToInventory(state, 'herb', 2);
+      state.garden.stage = 1;
+      state.garden.timer = 45;
+      toast('Урожай собран! +4 Ягоды, +2 Травы');
+      updateHud();
+    } else {
+      toast(`Грядка растёт... (${Math.ceil(state.garden.timer)}с)`);
+    }
+  } else if (near.interact === 'pier') {
+    fishAtPier();
+  } else if (near.interact === 'house') {
+    openTab('house');
+  } else if (near.interact === 'storage') {
+    openTab('storage');
+  } else if (near.interact === 'craft') {
+    openTab('craft');
+  } else if (near.interact === 'market' || near.interact === 'ferryman') {
+    openTab('market');
+  }
+}
+
+function useHotbarSlot(index) {
+  state.selectedHotbar = index;
+  const itemId = state.hotbar[index];
+  const item = ITEMS[itemId];
+  if (!item) return;
+  if (item.cat === 'food') {
+    if (countInInventory(state, itemId) > 0) {
+      removeFromInventory(state, itemId, 1);
+      state.player.hp = Math.min(state.player.maxHp, state.player.hp + (item.heal || 0));
+      state.player.energy = Math.min(state.player.maxEnergy, state.player.energy + (item.energy || 0));
+      addPopup(state.player.x, state.player.y - 1.0, `+${item.heal} HP / +${item.energy} ⚡`, '#9effa1');
+      toast(`Съедено: ${item.name}`);
+    }
+  } else if (itemId === 'lantern') {
+    state.player.lanternOn = !state.player.lanternOn;
+    toast(state.player.lanternOn ? 'Фонарь включён' : 'Фонарь выключен');
+  }
+  updateHud();
+}
+
+// ---------- ВВОД ----------
+window.addEventListener('keydown', (e) => {
+  keys[e.code] = true;
+  if (!state.started) return;
+  if (e.code === 'Space') { e.preventDefault(); performMineOrAttack(); }
+  if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') performDash();
+  if (e.code === 'KeyE') performInteract();
+  if (e.code === 'KeyF') {
+    state.player.lanternOn = !state.player.lanternOn;
+    toast(state.player.lanternOn ? 'Фонарь включён [F]' : 'Фонарь выключен [F]');
+  }
+  if (e.code.startsWith('Digit')) {
+    const n = parseInt(e.code.replace('Digit', ''), 10);
+    if (n >= 1 && n <= 8) useHotbarSlot(n - 1);
+  }
+  if (e.code === 'Escape') openTab('world');
+});
+window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+canvas.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  cam.zoom = Math.max(0.65, Math.min(1.85, cam.zoom - e.deltaY * 0.001));
+}, { passive: false });
+
+canvas.addEventListener('pointerdown', (e) => {
+  if (!state.started) return;
+  const rect = canvas.getBoundingClientRect();
+  const w = renderer.screenToWorld(e.clientX - rect.left, e.clientY - rect.top, cam);
+  moveTarget = { x: w.x, y: w.y };
+  // Если кликнули рядом с героем — сразу удар/сбор
+  if (Math.hypot(w.x - state.player.x, w.y - state.player.y) < 2.2) {
+    performMineOrAttack();
+  }
+});
+
+// Мобильный джойстик
+const joyBase = document.getElementById('joystick-base');
+const joyKnob = document.getElementById('joystick-knob');
+let joyActive = false;
+joyBase.addEventListener('pointerdown', (e) => { joyActive = true; e.stopPropagation(); });
+window.addEventListener('pointermove', (e) => {
+  if (!joyActive) return;
+  const r = joyBase.getBoundingClientRect();
+  const dx = e.clientX - (r.left + r.width / 2);
+  const dy = e.clientY - (r.top + r.height / 2);
+  const dist = Math.min(34, Math.hypot(dx, dy));
+  const ang = Math.atan2(dy, dx);
+  joyVec.x = Math.cos(ang) * (dist / 34);
+  joyVec.y = Math.sin(ang) * (dist / 34);
+  joyKnob.style.transform = `translate(${joyVec.x * 28}px, ${joyVec.y * 28}px)`;
+});
+window.addEventListener('pointerup', () => {
+  joyActive = false;
+  joyVec.x = 0; joyVec.y = 0;
+  joyKnob.style.transform = 'translate(0,0)';
+});
+document.getElementById('mob-mine').onclick = performMineOrAttack;
+document.getElementById('mob-dash').onclick = performDash;
+document.getElementById('mob-interact').onclick = performInteract;
+document.getElementById('mob-lantern').onclick = () => {
+  state.player.lanternOn = !state.player.lanternOn;
+  toast(state.player.lanternOn ? 'Фонарь включён' : 'Фонарь выключен');
+};
+
+document.getElementById('btn-drop-heavy').onclick = () => {
+  const dropped = dropHeaviestStack(state);
+  if (dropped) {
+    toast(`Сброшено: ${ITEMS[dropped.id].name} ×${dropped.qty} (ящик рядом)`);
+    updateHud();
+  }
+};
+
+document.getElementById('minimap-wrap').onclick = () => {
+  const p = state.player;
+  if (p.teleportCooldown <= 0) {
+    p.x = 52.5; p.y = 61.5; p.teleportCooldown = 120;
+    toast('Телепорт домой выполнен!');
+  } else if (state.coins >= 20) {
+    state.coins -= 20; p.x = 52.5; p.y = 61.5;
+    toast('Мгновенный телепорт домой (-20🪙)');
+  } else {
+    toast(`Перезарядка телепорта: ${Math.ceil(p.teleportCooldown)}с (или 20🪙)`);
+  }
+  updateHud();
+};
+
+// ---------- HUD И ВКЛАДКИ ----------
+function updateHud() {
+  const p = state.player;
+  document.getElementById('hp-fill').style.width = `${(p.hp / p.maxHp) * 100}%`;
+  document.getElementById('hp-text').textContent = `HP ${Math.round(p.hp)}/${p.maxHp}`;
+  document.getElementById('energy-fill').style.width = `${(p.energy / p.maxEnergy) * 100}%`;
+  document.getElementById('energy-text').textContent = `⚡ ${Math.round(p.energy)}/${p.maxEnergy}`;
+
+  const icon = state.timeOfDay > 0.85 || state.timeOfDay < 0.2 ? '🌙' : '☀';
+  document.getElementById('day-badge').textContent = `${icon} День ${state.day}`;
+  document.getElementById('biome-badge').textContent = BIOMES[getCurrentBiomeId()].name.split(' ')[0];
+  document.getElementById('fps-badge').textContent = `${fpsVal} FPS`;
+  document.getElementById('coins-text').textContent = `🪙 ${state.coins}`;
+
+  const limits = getBackpackLimits(state);
+  const wKg = (getInventoryWeight(state) / 1000).toFixed(1);
+  const maxKg = (limits.maxWeight / 1000).toFixed(0);
+  const slots = getInventorySlotsUsed(state);
+  const bagEl = document.getElementById('bag-text');
+  bagEl.textContent = `🎒 ${slots}/${limits.maxSlots} · ${wKg}/${maxKg} кг`;
+  const over = getInventoryWeight(state) > limits.maxWeight;
+  bagEl.className = over ? 'overload' : '';
+  document.getElementById('btn-drop-heavy').style.display = over ? 'block' : 'none';
+
+  // Хотбар
+  const hb = document.getElementById('hotbar');
+  hb.innerHTML = '';
+  state.hotbar.forEach((itemId, i) => {
+    const it = ITEMS[itemId];
+    const qty = countInInventory(state, itemId);
+    const slot = document.createElement('div');
+    slot.className = `hotbar-slot ${i === state.selectedHotbar ? 'active' : ''}`;
+    slot.innerHTML = `<span class="key">${i + 1}</span><span>${it ? it.icon : ''}</span>${qty > 0 ? `<span class="qty">${qty}</span>` : ''}`;
+    slot.onclick = () => useHotbarSlot(i);
+    hb.appendChild(slot);
+  });
+}
+
+const overlay = document.getElementById('panel-overlay');
+const panelTitle = document.getElementById('panel-title');
+const panelBody = document.getElementById('panel-body');
+
+document.getElementById('panel-close').onclick = () => openTab('world');
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.onclick = () => openTab(btn.dataset.tab);
+});
+
+function openTab(tab) {
+  activeTab = tab;
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  if (tab === 'world') {
+    overlay.classList.remove('open');
+    return;
+  }
+  overlay.classList.add('open');
+  renderTab();
+}
+
+function renderTab() {
+  if (activeTab === 'house') {
+    const h = getHouseInfo(state);
+    const next = HOUSE_LEVELS[state.houseLevel];
+    panelTitle.textContent = `🏠 Дом: ${h.name} (Ур. ${h.level}/5)`;
+    const canWin = state.houseLevel >= FINAL_REQUIREMENT.houseLevel &&
+      Object.entries(FINAL_REQUIREMENT.items).every(([id, q]) => countTotal(state, id) >= q);
+
+    panelBody.innerHTML = `
+      <div class="card" style="margin-bottom:10px;">
+        <div class="card-title">${h.name}</div>
+        <div class="card-sub">${h.desc}</div>
+        <div class="card-sub">Рюкзак: <b>${h.slots} слотов / ${(h.maxWeight / 1000).toFixed(0)} кг</b> · Склад: <b>${h.storageSlots} слотов</b></div>
+        ${next ? `
+          <div class="card-sub">Улучшение до «${next.name}»: ${formatCost(next.cost)}</div>
+          <div class="row">
+            <button class="btn green" id="btn-upgrade-house" ${canAfford(next.cost) ? '' : 'disabled'}>Улучшить дом</button>
+          </div>
+        ` : `<div class="card-sub"><b>Максимальный уровень дома достигнут!</b></div>`}
+        <div class="row" style="margin-top:6px;">
+          <button class="btn gold" id="btn-rescue-signal" ${canWin ? '' : 'disabled'}>
+            📡 Подать «Радиосигнал спасения» (${formatCost(FINAL_REQUIREMENT.items)})
+          </button>
+        </div>
+        ${countTotal(state, 'leather_armor') > 0 ? `
+          <div class="row">
+            <button class="btn" id="btn-toggle-armor">
+              🦺 Кожаная броня: ${state.player.armorEquipped ? 'Надета (+6 кг, -50% урон)' : 'Снята'}
+            </button>
+          </div>` : ''}
+      </div>
+      <div class="card">
+        <div class="card-title">🐾 Комната «Жильё»</div>
+        <canvas id="room-canvas" width="420" height="220"></canvas>
+        <div class="row">
+          ${FURNITURE_ITEMS.map(f => {
+            const owned = state.furniture.some(x => x.id === f.id);
+            return `<button class="btn" data-buy-furn="${f.id}" ${owned || state.coins < f.cost ? 'disabled' : ''}>${f.icon} ${f.name} (${owned ? 'Есть' : f.cost + '🪙'})</button>`;
+          }).join('')}
+        </div>
+      </div>
+    `;
+
+    drawRoomCanvas();
+    const upBtn = document.getElementById('btn-upgrade-house');
+    if (upBtn) upBtn.onclick = () => {
+      if (consumeFromTotal(state, next.cost)) {
+        state.houseLevel++;
+        toast(`Дом улучшен до уровня ${state.houseLevel}!`);
+        renderTab(); updateHud();
+      }
+    };
+    const armorBtn = document.getElementById('btn-toggle-armor');
+    if (armorBtn) armorBtn.onclick = () => {
+      state.player.armorEquipped = !state.player.armorEquipped;
+      renderTab(); updateHud();
+    };
+    const sigBtn = document.getElementById('btn-rescue-signal');
+    if (sigBtn) sigBtn.onclick = () => {
+      if (canWin) {
+        state.won = true;
+        showVictory();
+      }
+    };
+    panelBody.querySelectorAll('[data-buy-furn]').forEach(btn => {
+      btn.onclick = () => {
+        const f = FURNITURE_ITEMS.find(x => x.id === btn.dataset.buyFurn);
+        if (f && state.coins >= f.cost) {
+          state.coins -= f.cost;
+          state.furniture.push({ id: f.id, x: 1 + Math.floor(Math.random() * 6), y: 1 + Math.floor(Math.random() * 3) });
+          toast(`Куплено в «Жильё»: ${f.name}`);
+          renderTab(); updateHud();
+        }
+      };
+    });
+  } else if (activeTab === 'storage') {
+    panelTitle.textContent = '📦 Рюкзак и Склад';
+    const invHtml = state.inventory.map(s => {
+      const it = ITEMS[s.id];
+      return `<div class="card"><div class="card-title">${it.icon} ${it.name} ×${s.qty}</div>
+        <div class="card-sub">Вес: ${((it.weight * s.qty) / 1000).toFixed(2)} кг</div>
+        <button class="btn" data-to-storage="${s.id}">На склад →</button></div>`;
+    }).join('') || '<div class="card-sub">Рюкзак пуст</div>';
+
+    const stHtml = Object.entries(state.storage).map(([id, q]) => {
+      const it = ITEMS[id];
+      if (!it) return '';
+      return `<div class="card"><div class="card-title">${it.icon} ${it.name} ×${q}</div>
+        <button class="btn green" data-to-inv="${id}">← В рюкзак</button></div>`;
+    }).join('') || '<div class="card-sub">Склад пуст</div>';
+
+    panelBody.innerHTML = `
+      <div class="row" style="justify-content:space-between;margin-bottom:8px;">
+        <b>Рюкзак</b>
+        <button class="btn gold" id="btn-deposit-res">Сложить все ресурсы</button>
+      </div>
+      <div class="grid-cards" style="margin-bottom:14px;">${invHtml}</div>
+      <div style="margin-bottom:8px;"><b>Склад-амбар</b></div>
+      <div class="grid-cards">${stHtml}</div>
+    `;
+    document.getElementById('btn-deposit-res').onclick = () => {
+      for (let i = state.inventory.length - 1; i >= 0; i--) {
+        const s = state.inventory[i];
+        const it = ITEMS[s.id];
+        if (it && it.cat === 'res') {
+          addToStorage(state, s.id, s.qty);
+          state.inventory.splice(i, 1);
+        }
+      }
+      toast('Все ресурсы перенесены на склад!');
+      renderTab(); updateHud();
+    };
+    panelBody.querySelectorAll('[data-to-storage]').forEach(b => {
+      b.onclick = () => {
+        const id = b.dataset.toStorage;
+        const q = countInInventory(state, id);
+        if (q > 0) { removeFromInventory(state, id, q); addToStorage(state, id, q); }
+        renderTab(); updateHud();
+      };
+    });
+    panelBody.querySelectorAll('[data-to-inv]').forEach(b => {
+      b.onclick = () => {
+        const id = b.dataset.toInv;
+        if (!canAddToInventory(state, id, 1, false)) { toast('Не хватает места или веса!'); return; }
+        state.storage[id]--;
+        if (state.storage[id] <= 0) delete state.storage[id];
+        addToInventory(state, id, 1);
+        renderTab(); updateHud();
+      };
+    });
+  } else if (activeTab === 'craft') {
+    panelTitle.textContent = '⚒️ Крафт (FIFO-очередь до 4)';
+    const stBtns = STATIONS.map(st => {
+      const locked = state.houseLevel < st.houseReq;
+      return `<button class="btn ${activeStation === st.id ? 'gold' : ''}" data-station="${st.id}" ${locked ? 'disabled' : ''}>${st.icon} ${st.name}${locked ? ` (Дом ${st.houseReq})` : ''}</button>`;
+    }).join('');
+    const qHtml = state.craftQueue.map((j, i) => {
+      const it = ITEMS[j.out];
+      return `<span class="badge">${i === 0 ? '▶ ' : ''}${it.icon} ${it.name} (${Math.ceil(j.remaining)}с)</span>`;
+    }).join(' ') || '<span class="card-sub">Очередь пуста</span>';
+
+    const recs = RECIPES.filter(r => r.station === activeStation).map(r => {
+      const outIt = ITEMS[r.out];
+      const ok = canAfford(r.in) && state.craftQueue.length < 4;
+      return `<div class="card">
+        <div class="card-title">${outIt.icon} ${outIt.name} ×${r.qty}</div>
+        <div class="card-sub">Время: ${r.time}с · ${formatCost(r.in)}</div>
+        <button class="btn green" data-craft="${r.id}" ${ok ? '' : 'disabled'}>В очередь</button>
+      </div>`;
+    }).join('');
+
+    panelBody.innerHTML = `
+      <div class="row" style="margin-bottom:10px;">${stBtns}</div>
+      <div class="card" style="margin-bottom:10px;"><b>Очередь (${state.craftQueue.length}/4):</b> <div class="row">${qHtml}</div></div>
+      <div class="grid-cards">${recs}</div>
+    `;
+    panelBody.querySelectorAll('[data-station]').forEach(b => {
+      b.onclick = () => { activeStation = b.dataset.station; renderTab(); };
+    });
+    panelBody.querySelectorAll('[data-craft]').forEach(b => {
+      b.onclick = () => {
+        const r = RECIPES.find(x => x.id === b.dataset.craft);
+        if (r && state.craftQueue.length < 4 && consumeFromTotal(state, r.in)) {
+          state.craftQueue.push({ recipeId: r.id, remaining: r.time, total: r.time, station: r.station, out: r.out, qty: r.qty });
+          toast(`Добавлено в очередь: ${ITEMS[r.out].name}`);
+          renderTab(); updateHud();
+        }
+      };
+    });
+  } else if (activeTab === 'market') {
+    panelTitle.textContent = '🪙 Рынок, Бартер и Лодочник';
+    const barterHtml = BARTER_OFFERS.map(b => {
+      const ok = canAfford(b.give);
+      return `<div class="card">
+        <div class="card-title">🔄 ${b.label}</div>
+        <div class="card-sub">Отдать: ${formatCost(b.give)}</div>
+        <div class="card-sub">Получить: ${Object.entries(b.get).map(([k, v]) => `${ITEMS[k].icon} ${ITEMS[k].name} ×${v}`).join(', ')}</div>
+        <button class="btn green" data-barter="${b.id}" ${ok ? '' : 'disabled'}>Обменять</button>
+      </div>`;
+    }).join('');
+
+    const shopHtml = state.shopSlots.map((slot, i) => {
+      if (!slot) {
+        return `<div class="card"><div class="card-title">Слот ${i + 1}: пусто</div>
+          <div class="card-sub">Комиссия 10%, потолок 1.65× цены</div>
+          <button class="btn" data-list-slot="${i}">Выставить предмет</button></div>`;
+      }
+      const it = ITEMS[slot.itemId];
+      return `<div class="card"><div class="card-title">${it.icon} ${it.name} ×${slot.qty}</div>
+        <div class="card-sub">Цена: ${slot.price}🪙 · Продастся через ${Math.ceil(slot.timer)}с</div></div>`;
+    }).join('');
+
+    const ferryHtml = state.lostBag
+      ? `<div class="card" style="margin-bottom:10px;background:#f0d9d4;">
+          <div class="card-title">⛵ Лодочник: Потерянный мешок найден!</div>
+          <div class="row">
+            <button class="btn gold" id="btn-ferry-coins" ${state.coins >= 30 ? '' : 'disabled'}>Доставить за 30🪙</button>
+            <button class="btn green" id="btn-ferry-barter" ${canAfford({ fish: 1, tea: 1 }) ? '' : 'disabled'}>Бартер (Рыба + Чай)</button>
+          </div>
+        </div>`
+      : `<div class="card" style="margin-bottom:10px;"><div class="card-title">⛵ Лодочник</div><div class="card-sub">Потерянных мешков сейчас нет.</div></div>`;
+
+    panelBody.innerHTML = `${ferryHtml}
+      <div style="margin:6px 0;"><b>NPC-меняла (обмен без монет)</b></div>
+      <div class="grid-cards" style="margin-bottom:12px;">${barterHtml}</div>
+      <div style="margin:6px 0;"><b>Моя лавка (4 слота)</b></div>
+      <div class="grid-cards">${shopHtml}</div>`;
+
+    const fc = document.getElementById('btn-ferry-coins');
+    if (fc) fc.onclick = () => {
+      state.coins -= 30;
+      for (const [id, q] of Object.entries(state.lostBag.items)) addToStorage(state, id, q);
+      state.lostBag = null;
+      toast('Лодочник доставил вещи на склад!');
+      renderTab(); updateHud();
+    };
+    const fb = document.getElementById('btn-ferry-barter');
+    if (fb) fb.onclick = () => {
+      if (consumeFromTotal(state, { fish: 1, tea: 1 })) {
+        for (const [id, q] of Object.entries(state.lostBag.items)) addToStorage(state, id, q);
+        state.lostBag = null;
+        toast('Лодочник доставил вещи за рыбу и чай!');
+        renderTab(); updateHud();
+      }
+    };
+    panelBody.querySelectorAll('[data-barter]').forEach(btn => {
+      btn.onclick = () => {
+        const b = BARTER_OFFERS.find(x => x.id === btn.dataset.barter);
+        if (b && consumeFromTotal(state, b.give)) {
+          for (const [id, q] of Object.entries(b.get)) addToStorage(state, id, q);
+          toast('Обмен выполнен! Вещи на складе.');
+          renderTab(); updateHud();
+        }
+      };
+    });
+    panelBody.querySelectorAll('[data-list-slot]').forEach(btn => {
+      btn.onclick = () => {
+        const idx = parseInt(btn.dataset.listSlot, 10);
+        const candidate = state.inventory.find(s => ITEMS[s.id] && ITEMS[s.id].cat === 'res');
+        if (!candidate) { toast('Нет ресурсов в рюкзаке для продажи!'); return; }
+        const it = ITEMS[candidate.id];
+        const qty = Math.min(candidate.qty, 3);
+        const price = Math.round(it.value * qty * 1.5); // ниже потолка 1.65×
+        removeFromInventory(state, candidate.id, qty);
+        state.shopSlots[idx] = { itemId: candidate.id, qty, price, timer: 12 };
+        toast(`Выставлено: ${it.name} ×${qty} за ${price}🪙`);
+        renderTab(); updateHud();
+      };
+    });
+  } else if (activeTab === 'orders') {
+    panelTitle.textContent = '📜 Ежедневные заказы соседей';
+    panelBody.innerHTML = `<div class="grid-cards">${state.orders.map(o => `
+      <div class="card">
+        <div class="card-title">${o.title}</div>
+        <div class="card-sub">Нужно: ${formatCost(o.need)}</div>
+        <div class="card-sub">Награда: <b>+${o.rewardCoins}🪙</b></div>
+        <button class="btn ${o.done ? '' : 'green'}" data-order="${o.uid}" ${o.done || !canAfford(o.need) ? 'disabled' : ''}>${o.done ? 'Выполнено' : 'Сдать заказ'}</button>
+      </div>`).join('')}</div>`;
+    panelBody.querySelectorAll('[data-order]').forEach(btn => {
+      btn.onclick = () => {
+        const o = state.orders.find(x => x.uid === btn.dataset.order);
+        if (o && !o.done && consumeFromTotal(state, o.need)) {
+          o.done = true;
+          state.coins += o.rewardCoins;
+          toast(`Заказ выполнен! +${o.rewardCoins}🪙`);
+          renderTab(); updateHud();
+        }
+      };
+    });
+  } else if (activeTab === 'outposts') {
+    panelTitle.textContent = '🏕️ Аванпосты и автодобыча';
+    panelBody.innerHTML = `<div class="grid-cards">${OUTPOSTS.map(o => {
+      const op = state.outposts[o.id];
+      const resIt = ITEMS[o.resource];
+      const dist = Math.round(Math.hypot(o.x - state.player.x, o.y - state.player.y));
+      return `<div class="card">
+        <div class="card-title">${o.name}</div>
+        <div class="card-sub">Добыча: ${resIt.icon} ${resIt.name} · Дистанция: ${dist} м</div>
+        <div class="card-sub">Стражи: ${op.guardiansLeft} · Уровень: ${op.level}/3</div>
+        ${op.level === 0
+          ? `<div class="card-sub">Постройка: ${formatCost(o.cost)}</div>
+             <button class="btn green" data-build-op="${o.id}" ${op.guardiansLeft > 0 || !canAfford(o.cost) ? 'disabled' : ''}>Построить</button>`
+          : `<div class="card-sub">Буфер: <b>${op.buffer} шт.</b></div>
+             <div class="row">
+               <button class="btn gold" data-collect-op="${o.id}" ${op.buffer <= 0 ? 'disabled' : ''}>Забрать на склад</button>
+               ${op.level < 3 ? `<button class="btn" data-up-op="${o.id}" ${canAfford(o.upgradeCost) ? '' : 'disabled'}>Апгрейд</button>` : ''}
+             </div>`}
+      </div>`;
+    }).join('')}</div>`;
+    panelBody.querySelectorAll('[data-build-op]').forEach(btn => {
+      btn.onclick = () => {
+        const o = OUTPOSTS.find(x => x.id === btn.dataset.buildOp);
+        if (o && consumeFromTotal(state, o.cost)) {
+          state.outposts[o.id].level = 1;
+          toast(`Аванпост «${o.name}» построен! Автодобыча запущена.`);
+          renderTab();
+        }
+      };
+    });
+    panelBody.querySelectorAll('[data-collect-op]').forEach(btn => {
+      btn.onclick = () => {
+        const o = OUTPOSTS.find(x => x.id === btn.dataset.collectOp);
+        const op = state.outposts[o.id];
+        if (op.buffer > 0) {
+          addToStorage(state, o.resource, op.buffer);
+          toast(`Забрано ${op.buffer} × ${ITEMS[o.resource].name} на склад!`);
+          op.buffer = 0;
+          renderTab();
+        }
+      };
+    });
+    panelBody.querySelectorAll('[data-up-op]').forEach(btn => {
+      btn.onclick = () => {
+        const o = OUTPOSTS.find(x => x.id === btn.dataset.upOp);
+        if (o && consumeFromTotal(state, o.upgradeCost)) {
+          state.outposts[o.id].level++;
+          toast(`Аванпост улучшен до Ур.${state.outposts[o.id].level}!`);
+          renderTab();
+        }
+      };
+    });
+  }
+}
+
+function drawRoomCanvas() {
+  const c = document.getElementById('room-canvas');
+  if (!c) return;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#d8be92';
+  ctx.fillRect(0, 0, c.width, c.height);
+  // Доски пола
+  ctx.strokeStyle = 'rgba(94,58,32,0.22)';
+  for (let y = 0; y < c.height; y += 24) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(c.width, y); ctx.stroke();
+  }
+  // Мебель
+  ctx.font = '28px system-ui';
+  ctx.textAlign = 'center';
+  for (const f of state.furniture) {
+    const def = FURNITURE_ITEMS.find(x => x.id === f.id);
+    if (def) ctx.fillText(def.icon, 40 + f.x * 46, 48 + f.y * 42);
+  }
+  // Живой кот
+  ctx.fillText('🐈', 40 + state.cat.x * 46, 48 + state.cat.y * 42);
+}
+
+function showVictory() {
+  const splash = document.getElementById('splash');
+  splash.style.display = 'flex';
+  splash.querySelector('.splash-box').innerHTML = `
+    <div style="font-size:48px;">📡🎉</div>
+    <h1>Сигнал спасения подан!</h1>
+    <p>Вы пережили <b>${state.day}</b> дн., добыли <b>${state.stats.mined}</b> ресурсов, скрафтили <b>${state.stats.crafted}</b> предметов и победили <b>${state.stats.enemiesDefeated}</b> зверей!</p>
+    <button class="btn gold" id="btn-continue" style="font-size:15px;padding:10px 22px;">Продолжить жить на острове</button>
+  `;
+  document.getElementById('btn-continue').onclick = () => { splash.style.display = 'none'; openTab('world'); };
+}
+
+// Старт игры
+const splash = document.getElementById('splash');
+document.getElementById('btn-start').onclick = () => {
+  state.started = true;
+  splash.style.display = 'none';
+  updateHud();
+  toast('Добро пожаловать на Остров! WASD / клик — движение, Пробел — сбор, E — взаимодействие.');
+};
+if (state.started) splash.style.display = 'none';
+
+// ---------- ГЛАВНЫЙ ЦИКЛ ----------
+let lastTs = performance.now();
+function loop(ts) {
+  const dt = Math.min(0.05, (ts - lastTs) / 1000);
+  lastTs = ts;
+
+  fpsFrames++;
+  fpsTime += dt;
+  if (fpsTime >= 0.6) {
+    fpsVal = Math.round(fpsFrames / fpsTime);
+    fpsFrames = 0; fpsTime = 0;
+  }
+
+  if (state.started) update(dt);
+  renderer.render(state, cam, enemies, particles, popups, dt);
+  requestAnimationFrame(loop);
+}
+
+function update(dt) {
+  const p = state.player;
+  // Время суток (полный цикл ~3.5 минуты)
+  state.timeOfDay += dt / 210;
+  if (state.timeOfDay >= 1) {
+    state.timeOfDay -= 1;
+    state.day++;
+    state.stats.daysSurvived = state.day;
+    state.orders = pickDailyOrders(state.day);
+    toast(`Наступил День ${state.day}! Заказы соседей обновлены.`);
+  }
+
+  // Таймеры
+  if (p.dashCooldown > 0) p.dashCooldown -= dt;
+  if (p.mineAnim > 0) p.mineAnim -= dt;
+  if (p.invuln > 0) p.invuln -= dt;
+  if (p.teleportCooldown > 0) p.teleportCooldown -= dt;
+
+  // Движение игрока
+  const limits = getBackpackLimits(state);
+  const weightRatio = getInventoryWeight(state) / limits.maxWeight;
+  const speed = 4.6 * (weightRatio > 1 ? 0.58 : weightRatio >= 0.75 ? 0.8 : 1);
+
+  let vx = 0, vy = 0;
+  if (p.dashTimer > 0) {
+    p.dashTimer -= dt;
+    vx = p.dashDx * 12.5;
+    vy = p.dashDy * 12.5;
+  } else {
+    const kx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joyVec.x;
+    const ky = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0) + joyVec.y;
+    if (Math.hypot(kx, ky) > 0.1) {
+      moveTarget = null;
+      const len = Math.hypot(kx, ky);
+      vx = (kx / len) * speed;
+      vy = (ky / len) * speed;
+    } else if (moveTarget) {
+      const dx = moveTarget.x - p.x;
+      const dy = moveTarget.y - p.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 0.25) {
+        vx = (dx / dist) * speed;
+        vy = (dy / dist) * speed;
+      } else {
+        moveTarget = null;
+      }
+    }
+  }
+
+  const nx = p.x + vx * dt;
+  const ny = p.y + vy * dt;
+  if (isWalkable(nx, p.y)) p.x = nx;
+  if (isWalkable(p.x, ny)) p.y = ny;
+  if (Math.abs(vx) > 0.15) p.facing = vx > 0 ? 1 : -1;
+  if (Math.hypot(vx, vy) > 0.2) p.walkPhase += dt * 1.4;
+
+  // Пассивная регенерация энергии у базы
+  if (isInsideSafeZone(p.x, p.y)) {
+    p.energy = Math.min(p.maxEnergy, p.energy + dt * 2.4);
+  } else if (getCurrentBiomeId() === 'swamp' && !p.lanternOn) {
+    p.energy = Math.max(0, p.energy - dt * 1.8);
+  }
+
+  // Плавная камера
+  cam.x += (p.x - cam.x) * Math.min(1, dt * 8);
+  cam.y += (p.y - cam.y) * Math.min(1, dt * 8);
+
+  // Респавн нод
+  for (const n of world.nodes) {
+    if (n.hitTimer > 0) n.hitTimer -= dt;
+    if (n.respawnTimer > 0) n.respawnTimer -= dt;
+  }
+
+  // Очередь крафта FIFO
+  if (state.craftQueue.length > 0) {
+    const job = state.craftQueue[0];
+    job.remaining -= dt;
+    if (job.remaining <= 0) {
+      addToStorage(state, job.out, job.qty);
+      state.stats.crafted += job.qty;
+      toast(`Готово: ${ITEMS[job.out].name} ×${job.qty} (на складе)`);
+      state.craftQueue.shift();
+      if (activeTab === 'craft') renderTab();
+    }
+  }
+
+  // Автодобыча аванпостов
+  for (const o of OUTPOSTS) {
+    const op = state.outposts[o.id];
+    if (op.level <= 0) continue;
+    op.timer -= dt;
+    if (op.timer <= 0) {
+      op.timer = op.level === 3 ? 30 : op.level === 2 ? 45 : 60;
+      op.buffer = Math.min(30 * op.level, op.buffer + 1);
+    }
+  }
+
+  // Продажи в моей лавке (комиссия 10%)
+  for (let i = 0; i < state.shopSlots.length; i++) {
+    const s = state.shopSlots[i];
+    if (!s) continue;
+    s.timer -= dt;
+    if (s.timer <= 0) {
+      const net = Math.round(s.price * 0.9);
+      state.coins += net;
+      toast(`Продано в лавке! +${net}🪙 (комиссия 10%)`);
+      state.shopSlots[i] = null;
+      if (activeTab === 'market') renderTab();
+    }
+  }
+
+  // Грядка
+  if (state.garden.stage === 1) {
+    state.garden.timer -= dt;
+    if (state.garden.timer <= 0) {
+      state.garden.stage = 2;
+      toast('Урожай на грядке созрел!');
+    }
+  }
+
+  // Ночные звери вне безопасной зоны
+  const isNight = state.timeOfDay > 0.85 || state.timeOfDay < 0.16;
+  if (isNight && enemies.length < 7 && !isInsideSafeZone(p.x, p.y) && Math.random() < dt * 0.25) {
+    const ang = Math.random() * Math.PI * 2;
+    const ex = p.x + Math.cos(ang) * 9;
+    const ey = p.y + Math.sin(ang) * 9;
+    if (isWalkable(ex, ey) && !isInsideSafeZone(ex, ey)) {
+      enemies.push({
+        id: `night_${Date.now()}`,
+        type: Math.random() > 0.5 ? 'wolf' : 'boar',
+        x: ex, y: ey, hp: 38, maxHp: 38, speed: 2.3,
+        telegraph: 0, cooldown: 0.8, hitTimer: 0,
+      });
+    }
+  }
+
+  // ИИ врагов с телеграфом атаки 0.65с
+  for (const e of enemies) {
+    if (e.cooldown > 0) e.cooldown -= dt;
+    const d = Math.hypot(p.x - e.x, p.y - e.y);
+    if (e.telegraph > 0) {
+      e.telegraph -= dt;
+      if (e.telegraph <= 0 && d < 2.0 && p.invuln <= 0) {
+        let dmg = 16;
+        if (p.armorEquipped) dmg = Math.round(dmg * 0.5);
+        p.hp = Math.max(0, p.hp - dmg);
+        p.invuln = 0.6;
+        addPopup(p.x, p.y - 1.0, `-${dmg} HP`, '#ff6b54');
+        if (p.hp <= 0) handlePlayerDefeat();
+      }
+      continue;
+    }
+    if (d < 7.5 && d > 1.4 && !isInsideSafeZone(p.x, p.y)) {
+      e.x += ((p.x - e.x) / d) * e.speed * dt;
+      e.y += ((p.y - e.y) / d) * e.speed * dt;
+    } else if (d <= 1.55 && e.cooldown <= 0 && !isInsideSafeZone(p.x, p.y)) {
+      e.telegraph = 0.65;
+      e.cooldown = 1.9;
+    }
+  }
+
+  // Дым из трубы дома
+  smokeTimer -= dt;
+  if (smokeTimer <= 0) {
+    smokeTimer = 0.45;
+    particles.push({
+      x: 47.9, y: 55.2,
+      vx: 0.3 + Math.random() * 0.25, vy: -0.9,
+      color: 'rgba(246,235,212,0.55)', size: 5 + Math.random() * 3,
+      life: 1.5, maxLife: 1.5,
+    });
+  }
+
+  // Обновление частиц и попапов
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const pt = particles[i];
+    pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.life -= dt;
+    if (pt.life <= 0) particles.splice(i, 1);
+  }
+  for (let i = popups.length - 1; i >= 0; i--) {
+    const pop = popups[i];
+    pop.y -= dt * 1.1; pop.life -= dt;
+    if (pop.life <= 0) popups.splice(i, 1);
+  }
+
+  // Автосохранение каждые 5 секунд
+  autosaveTimer += dt;
+  if (autosaveTimer >= 5) {
+    autosaveTimer = 0;
+    saveState(state);
+    updateHud();
+  } else if (Math.floor(performance.now() / 250) !== Math.floor((performance.now() - dt * 1000) / 250)) {
+    updateHud();
+  }
+}
+
+function handlePlayerDefeat() {
+  const p = state.player;
+  const lostItems = {};
+  for (let i = state.inventory.length - 1; i >= 0; i--) {
+    const s = state.inventory[i];
+    const it = ITEMS[s.id];
+    if (!it || it.cat === 'tool' || it.cat === 'armor') continue;
+    const dropQ = Math.ceil(s.qty * 0.4);
+    lostItems[s.id] = (lostItems[s.id] || 0) + dropQ;
+    s.qty -= dropQ;
+    if (s.qty <= 0) state.inventory.splice(i, 1);
+  }
+  if (Object.keys(lostItems).length > 0) {
+    state.lostBag = { x: p.x, y: p.y, items: lostItems };
+  }
+  p.x = 52.5; p.y = 61.5;
+  p.hp = p.maxHp; p.energy = p.maxEnergy;
+  toast('Вы потеряли сознание и очнулись у костра! Лодочник может вернуть мешок.');
+}
+
+window.addEventListener('beforeunload', () => saveState(state));
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) saveState(state);
+});
+
+requestAnimationFrame(loop);

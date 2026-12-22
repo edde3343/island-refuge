@@ -1,0 +1,304 @@
+// Игровое состояние, сохранения, двойной лимит рюкзака, FIFO-очередь крафта и офлайн-прогресс
+import { ITEMS, HOUSE_LEVELS, OUTPOSTS, ORDER_TEMPLATES } from './data.js';
+
+export const SAVE_KEY = 'island_refuge_25d_v1';
+
+export function createInitialState() {
+  return {
+    version: 1,
+    started: false,
+    won: false,
+    lastSavedAt: Date.now(),
+    day: 1,
+    timeOfDay: 0.28, // 0..1 (0.25 рассвет, 0.5 день, 0.78 закат, 0.9+ ночь)
+    coins: 65,
+    player: {
+      x: 52.5,
+      y: 61.5,
+      facing: 1,
+      hp: 100,
+      maxHp: 100,
+      energy: 100,
+      maxEnergy: 100,
+      lanternOn: false,
+      hasArmor: false,
+      armorEquipped: false,
+      dashCooldown: 0,
+      dashTimer: 0,
+      dashDx: 0,
+      dashDy: 0,
+      mineAnim: 0,
+      teleportCooldown: 0,
+      walkPhase: 0,
+      invuln: 0,
+    },
+    houseLevel: 1,
+    inventory: [
+      { id: 'wood_pickaxe', qty: 1 },
+      { id: 'berries', qty: 5 },
+      { id: 'fish', qty: 2 },
+      { id: 'wood', qty: 4 },
+    ],
+    storage: {
+      wood: 8,
+      stone: 4,
+      fiber: 6,
+      herb: 3,
+      coal: 2,
+    },
+    hotbar: ['wood_pickaxe', 'berries', 'fish', 'tea', 'fried_fish', 'stew', 'salve', 'lantern'],
+    selectedHotbar: 0,
+    craftQueue: [], // [{ recipeId, remaining, total, station, out, qty }]
+    outposts: OUTPOSTS.reduce((acc, o) => {
+      acc[o.id] = {
+        guardiansLeft: o.guardianCount,
+        level: 0, // 0 = не построен, 1..3 = автосборочный
+        buffer: 0,
+        timer: 60,
+      };
+      return acc;
+    }, {}),
+    droppedCrates: [], // [{ id, x, y, items: { [itemId]: qty } }]
+    lostBag: null, // { x, y, items: { [itemId]: qty } }
+    shopSlots: [null, null, null, null], // [{ itemId, qty, price, timer }]
+    orders: pickDailyOrders(1),
+    furniture: [
+      { id: 'bed', x: 1, y: 1 },
+      { id: 'rug', x: 4, y: 2 },
+    ],
+    cat: { x: 4.5, y: 2.8, targetX: 4.5, targetY: 2.8, wait: 1.5 },
+    garden: { stage: 2, timer: 0 }, // 0 пусто, 1 растёт, 2 готово
+    stats: { mined: 0, crafted: 0, enemiesDefeated: 0, daysSurvived: 1 },
+  };
+}
+
+export function pickDailyOrders(daySeed) {
+  const arr = [...ORDER_TEMPLATES];
+  const out = [];
+  for (let i = 0; i < 3; i++) {
+    const idx = (daySeed * 3 + i * 2) % arr.length;
+    const t = arr[idx];
+    out.push({ ...t, uid: `${t.id}_d${daySeed}_${i}`, done: false });
+  }
+  return out;
+}
+
+export function getHouseInfo(state) {
+  return HOUSE_LEVELS[Math.max(0, Math.min(HOUSE_LEVELS.length - 1, state.houseLevel - 1))];
+}
+
+export function getBackpackLimits(state) {
+  const h = getHouseInfo(state);
+  const armorBonus = state.player.armorEquipped ? 6000 : 0;
+  return {
+    maxSlots: h.slots,
+    maxWeight: h.maxWeight + armorBonus,
+  };
+}
+
+export function getInventoryWeight(state) {
+  let total = 0;
+  for (const s of state.inventory) {
+    const item = ITEMS[s.id];
+    if (item) total += item.weight * s.qty;
+  }
+  return total;
+}
+
+export function getInventorySlotsUsed(state) {
+  return state.inventory.length;
+}
+
+export function getBestToolTier(state) {
+  let best = 0;
+  for (const s of state.inventory) {
+    const t = ITEMS[s.id]?.toolTier || 0;
+    if (t > best) best = t;
+  }
+  return best;
+}
+
+export function countInInventory(state, itemId) {
+  let sum = 0;
+  for (const s of state.inventory) if (s.id === itemId) sum += s.qty;
+  return sum;
+}
+
+export function countTotal(state, itemId) {
+  return countInInventory(state, itemId) + (state.storage[itemId] || 0);
+}
+
+export function canAddToInventory(state, itemId, qty = 1, allowOverload = false) {
+  const item = ITEMS[itemId];
+  if (!item) return false;
+  const limits = getBackpackLimits(state);
+  const curWeight = getInventoryWeight(state);
+  if (!allowOverload && curWeight + item.weight * qty > limits.maxWeight) return false;
+
+  // Сколько слотов потребуется
+  let remaining = qty;
+  for (const s of state.inventory) {
+    if (s.id === itemId && s.qty < item.maxStack) {
+      remaining -= Math.min(remaining, item.maxStack - s.qty);
+    }
+  }
+  if (remaining <= 0) return true;
+  const newSlotsNeeded = Math.ceil(remaining / item.maxStack);
+  return state.inventory.length + newSlotsNeeded <= limits.maxSlots;
+}
+
+export function addToInventory(state, itemId, qty = 1) {
+  const item = ITEMS[itemId];
+  if (!item || qty <= 0) return 0;
+  const limits = getBackpackLimits(state);
+  let remaining = qty;
+
+  // Сначала в существующие стаки
+  for (const s of state.inventory) {
+    if (s.id === itemId && s.qty < item.maxStack && remaining > 0) {
+      const add = Math.min(remaining, item.maxStack - s.qty);
+      s.qty += add;
+      remaining -= add;
+    }
+  }
+  // Затем в новые слоты
+  while (remaining > 0 && state.inventory.length < limits.maxSlots) {
+    const add = Math.min(remaining, item.maxStack);
+    state.inventory.push({ id: itemId, qty: add });
+    remaining -= add;
+  }
+  return qty - remaining;
+}
+
+export function removeFromInventory(state, itemId, qty = 1) {
+  let rem = qty;
+  for (let i = state.inventory.length - 1; i >= 0 && rem > 0; i--) {
+    const s = state.inventory[i];
+    if (s.id === itemId) {
+      const take = Math.min(rem, s.qty);
+      s.qty -= take;
+      rem -= take;
+      if (s.qty <= 0) state.inventory.splice(i, 1);
+    }
+  }
+  return qty - rem;
+}
+
+export function consumeFromTotal(state, costObj) {
+  // Проверяем наличие
+  for (const [id, need] of Object.entries(costObj || {})) {
+    if (countTotal(state, id) < need) return false;
+  }
+  // Сначала забираем из рюкзака, затем со склада
+  for (const [id, need] of Object.entries(costObj || {})) {
+    const takenInv = removeFromInventory(state, id, need);
+    const left = need - takenInv;
+    if (left > 0) {
+      state.storage[id] = Math.max(0, (state.storage[id] || 0) - left);
+      if (state.storage[id] === 0) delete state.storage[id];
+    }
+  }
+  return true;
+}
+
+export function addToStorage(state, itemId, qty = 1) {
+  state.storage[itemId] = (state.storage[itemId] || 0) + qty;
+}
+
+export function dropHeaviestStack(state) {
+  if (state.inventory.length === 0) return null;
+  let bestIdx = -1;
+  let bestWeight = -1;
+  for (let i = 0; i < state.inventory.length; i++) {
+    const s = state.inventory[i];
+    const item = ITEMS[s.id];
+    if (!item || item.cat === 'tool' || item.cat === 'armor') continue;
+    const w = item.weight * s.qty;
+    if (w > bestWeight) {
+      bestWeight = w;
+      bestIdx = i;
+    }
+  }
+  if (bestIdx === -1) return null;
+  const dropped = state.inventory.splice(bestIdx, 1)[0];
+  state.droppedCrates.push({
+    id: `crate_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    x: state.player.x + state.player.facing * 0.9,
+    y: state.player.y + 0.3,
+    items: { [dropped.id]: dropped.qty },
+  });
+  return dropped;
+}
+
+export function saveState(state) {
+  try {
+    state.lastSavedAt = Date.now();
+    localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+  } catch (e) {
+    // ignore quota errors
+  }
+}
+
+export function loadState() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return createInitialState();
+    const parsed = JSON.parse(raw);
+    const base = createInitialState();
+    const merged = {
+      ...base,
+      ...parsed,
+      player: { ...base.player, ...(parsed.player || {}) },
+      outposts: { ...base.outposts, ...(parsed.outposts || {}) },
+      stats: { ...base.stats, ...(parsed.stats || {}) },
+      garden: { ...base.garden, ...(parsed.garden || {}) },
+      cat: { ...base.cat, ...(parsed.cat || {}) },
+    };
+    applyOfflineProgress(merged);
+    return merged;
+  } catch (e) {
+    return createInitialState();
+  }
+}
+
+export function applyOfflineProgress(state) {
+  const now = Date.now();
+  const elapsedSec = Math.min(3600 * 6, Math.max(0, (now - (state.lastSavedAt || now)) / 1000));
+  if (elapsedSec < 2) return;
+
+  // Прогресс очереди крафта (FIFO)
+  let rem = elapsedSec;
+  while (rem > 0 && state.craftQueue.length > 0) {
+    const job = state.craftQueue[0];
+    if (rem >= job.remaining) {
+      rem -= job.remaining;
+      addToStorage(state, job.out, job.qty);
+      state.stats.crafted += job.qty;
+      state.craftQueue.shift();
+    } else {
+      job.remaining -= rem;
+      rem = 0;
+    }
+  }
+
+  // Прогресс автосборочных аванпостов
+  for (const o of OUTPOSTS) {
+    const op = state.outposts[o.id];
+    if (!op || op.level <= 0) continue;
+    const interval = o.level === 3 ? 30 : op.level === 2 ? 45 : 60;
+    const gained = Math.floor(elapsedSec / interval);
+    if (gained > 0) {
+      op.buffer = Math.min(30 * op.level, op.buffer + gained);
+    }
+  }
+
+  // Грядка
+  if (state.garden.stage === 1) {
+    state.garden.timer -= elapsedSec;
+    if (state.garden.timer <= 0) {
+      state.garden.stage = 2;
+      state.garden.timer = 0;
+    }
+  }
+  state.lastSavedAt = now;
+}

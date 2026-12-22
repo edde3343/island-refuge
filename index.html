@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ОСТРОВ: Последнее убежище</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏝️</text></svg>" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Верхний левый HUD -->
+  <div id="hud-left" class="wood-panel">
+    <div id="portrait-frame">
+      <img src="./assets/hero_portrait.png" alt="Герой" />
+    </div>
+    <div class="hud-bars">
+      <div class="bar-wrap">
+        <div id="hp-fill" class="bar-fill hp" style="width: 100%"></div>
+        <div id="hp-text" class="bar-text">HP 100/100</div>
+      </div>
+      <div class="bar-wrap">
+        <div id="energy-fill" class="bar-fill energy" style="width: 100%"></div>
+        <div id="energy-text" class="bar-text">⚡ 100/100</div>
+      </div>
+      <div class="hud-meta">
+        <span id="day-badge" class="badge">☀ День 1</span>
+        <span id="biome-badge" class="badge">Берег</span>
+        <span id="fps-badge" class="badge">60 FPS</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Верхний правый HUD -->
+  <div id="hud-right">
+    <div class="wood-panel hud-stats">
+      <span id="coins-text">🪙 65</span>
+      <span id="bag-text">🎒 4/6 · 4.1/18 кг</span>
+    </div>
+    <div id="minimap-wrap" title="Клик — телепорт домой">
+      <canvas id="minimapCanvas" width="84" height="84"></canvas>
+    </div>
+  </div>
+
+  <button id="btn-drop-heavy">−Тяжесть</button>
+
+  <!-- Нижний HUD -->
+  <div id="hud-bottom">
+    <div id="hotbar" class="wood-panel"></div>
+    <div id="tabs">
+      <button class="tab-btn active" data-tab="world">МИР</button>
+      <button class="tab-btn" data-tab="house">ДОМ</button>
+      <button class="tab-btn" data-tab="storage">СКЛАД</button>
+      <button class="tab-btn" data-tab="craft">КРАФТ</button>
+      <button class="tab-btn" data-tab="market">РЫНОК</button>
+      <button class="tab-btn" data-tab="orders">ЗАКАЗЫ</button>
+      <button class="tab-btn" data-tab="outposts">АВАНПОСТЫ</button>
+    </div>
+  </div>
+
+  <!-- Мобильное управление -->
+  <div id="mobile-controls">
+    <div id="joystick-base"><div id="joystick-knob"></div></div>
+    <div id="mobile-actions">
+      <button class="mob-btn" id="mob-mine">Сбор</button>
+      <button class="mob-btn" id="mob-dash">Рывок</button>
+      <button class="mob-btn" id="mob-interact">E</button>
+      <button class="mob-btn" id="mob-lantern">Фонарь</button>
+    </div>
+  </div>
+
+  <!-- Панель вкладок -->
+  <div id="panel-overlay">
+    <div id="panel-card">
+      <div id="panel-header">
+        <div id="panel-title">Раздел</div>
+        <button class="btn" id="panel-close">Закрыть</button>
+      </div>
+      <div id="panel-body"></div>
+    </div>
+  </div>
+
+  <div id="toasts"></div>
+
+  <!-- Стартовый экран -->
+  <div id="splash">
+    <div class="splash-box">
+      <img class="splash-hero" src="./assets/hero_idle.png" alt="Герой" />
+      <h1>ОСТРОВ: Последнее убежище</h1>
+      <p>Уютное 2.5D-выживание: добывай ресурсы, строй дом, развивай 8 станций крафта, освобождай аванпосты и собери детали для «Радиосигнала спасения».</p>
+      <button class="btn gold" id="btn-start" style="font-size:16px;padding:10px 24px;">Начать игру</button>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
