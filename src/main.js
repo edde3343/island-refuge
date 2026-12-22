@@ -1300,7 +1300,8 @@ function update(dt) {
   if (isWalkable(nx, p.y)) p.x = nx;
   if (isWalkable(p.x, ny)) p.y = ny;
   if (Math.abs(vx) > 0.15) p.facing = vx > 0 ? 1 : -1;
-  if (Math.hypot(vx, vy) > 0.2) {
+  p.isMoving = Math.hypot(vx, vy) > 0.2;
+  if (p.isMoving) {
     p.walkPhase += dt * 1.4;
     if (restMode && restTimer > 0) {
       restMode = null;

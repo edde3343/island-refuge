@@ -28,6 +28,11 @@ export class Renderer {
     this.heroReady = false;
     this.heroImg.onload = () => { this.heroReady = true; };
 
+    this.heroWalkImg = new Image();
+    this.heroWalkImg.src = './assets/hero_walk.png';
+    this.heroWalkReady = false;
+    this.heroWalkImg.onload = () => { this.heroWalkReady = true; };
+
     this.cabinImg = new Image();
     this.cabinImg.src = './assets/cabin.png';
     this.cabinReady = false;
@@ -341,7 +346,15 @@ export class Renderer {
     ctx.rotate(tilt);
     ctx.scale(p.facing < 0 ? -1 : 1, 1);
 
-    if (this.heroReady) {
+    if (p.isMoving && this.heroWalkReady) {
+      const frames = 5;
+      const frame = Math.floor(p.walkPhase * 8) % frames;
+      const fw = this.heroWalkImg.width / frames;
+      const fh = this.heroWalkImg.height;
+      const h = 86 * z;
+      const w = h * (fw / fh);
+      ctx.drawImage(this.heroWalkImg, frame * fw, 0, fw, fh, -w * 0.5, -h + 8 * z, w, h);
+    } else if (this.heroReady) {
       const h = 86 * z;
       const w = h * (this.heroImg.width / this.heroImg.height);
       ctx.drawImage(this.heroImg, -w * 0.5, -h + 8 * z, w, h);
