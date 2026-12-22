@@ -58,6 +58,26 @@ export class Renderer {
     this.workbenchReady = false;
     this.workbenchImg.onload = () => { this.workbenchReady = true; };
 
+    const loadSpr = (src) => {
+      const im = new Image();
+      im.src = src;
+      im.ready = false;
+      im.onload = () => { im.ready = true; };
+      return im;
+    };
+    this.spr = {
+      garden: loadSpr('./assets/garden.png'),
+      pier: loadSpr('./assets/pier.png'),
+      boat: loadSpr('./assets/boat.png'),
+      log: loadSpr('./assets/log.png'),
+      bush: loadSpr('./assets/berry_bush.png'),
+      rock: loadSpr('./assets/rock.png'),
+      scrap: loadSpr('./assets/scrap.png'),
+      gold: loadSpr('./assets/gold_ore.png'),
+      coal: loadSpr('./assets/coal.png'),
+      iron: loadSpr('./assets/iron_ore.png'),
+    };
+
     this.lightCanvas = document.createElement('canvas');
     this.lightCtx = this.lightCanvas.getContext('2d');
 
@@ -493,6 +513,13 @@ export class Renderer {
       ctx.fillRect(x + 13 * z, y - 10 * z, 7 * z, 14 * z);
       this.drawLabel(ctx, 'Верстак [E]', x, y - 34 * z, z);
     } else if (st.type === 'garden') {
+      if (this.spr.garden.ready) {
+        const h = 84 * z;
+        const w = h * (this.spr.garden.width / this.spr.garden.height);
+        ctx.drawImage(this.spr.garden, x - w * 0.5, y - h * 0.52, w, h);
+        this.drawLabel(ctx, state.garden.stage === 2 ? 'Урожай! [E]' : 'Грядка [E]', x, y - h * 0.45, z);
+        return;
+      }
       ctx.fillStyle = '#634328';
       ctx.strokeStyle = '#2c1d13';
       ctx.lineWidth = 1.8;
@@ -516,6 +543,18 @@ export class Renderer {
       }
       this.drawLabel(ctx, state.garden.stage === 2 ? 'Урожай! [E]' : 'Грядка [E]', x, y - 26 * z, z);
     } else if (st.type === 'pier') {
+      if (this.spr.pier.ready) {
+        const ph = 112 * z;
+        const pw = ph * (this.spr.pier.width / this.spr.pier.height);
+        ctx.drawImage(this.spr.pier, x - pw * 0.5, y - ph * 0.55, pw, ph);
+        if (this.spr.boat.ready) {
+          const bh = 74 * z;
+          const bw = bh * (this.spr.boat.width / this.spr.boat.height);
+          ctx.drawImage(this.spr.boat, x + 20 * z - bw * 0.35, y + 18 * z - bh * 0.4, bw, bh);
+        }
+        this.drawLabel(ctx, 'Причал (рыба) [E]', x, y - ph * 0.48, z);
+        return;
+      }
       ctx.fillStyle = '#8f5934';
       ctx.strokeStyle = '#2c1d13';
       ctx.lineWidth = 2;
@@ -591,7 +630,13 @@ export class Renderer {
         ctx.stroke();
       }
     } else if (n.type === 'bush') {
-      this.drawShadow(ctx, x, y + 2 * z, 16 * z, 6 * z);
+      this.drawShadow(ctx, x, y + 2 * z, 18 * z, 7 * z);
+      if (this.spr.bush.ready) {
+        const h = 56 * z;
+        const w = h * (this.spr.bush.width / this.spr.bush.height);
+        ctx.drawImage(this.spr.bush, ox - w * 0.5, y - h + 12 * z, w, h);
+        return;
+      }
       ctx.fillStyle = '#3e7c3e';
       ctx.strokeStyle = '#2c1d13';
       ctx.lineWidth = 1.8;
@@ -607,6 +652,12 @@ export class Renderer {
       ctx.fill();
     } else if (n.type === 'log') {
       this.drawShadow(ctx, x, y + 3 * z, 20 * z, 6 * z);
+      if (this.spr.log.ready) {
+        const h = 54 * z;
+        const w = h * (this.spr.log.width / this.spr.log.height);
+        ctx.drawImage(this.spr.log, ox - w * 0.5, y - h + 14 * z, w, h);
+        return;
+      }
       ctx.fillStyle = '#8f5934';
       ctx.strokeStyle = '#2c1d13';
       ctx.lineWidth = 2;
@@ -615,6 +666,14 @@ export class Renderer {
       ctx.fill();
       ctx.stroke();
     } else {
+      const nodeSpr = this.spr[n.type];
+      if (nodeSpr && nodeSpr.ready) {
+        this.drawShadow(ctx, x, y + 2 * z, 18 * z, 8 * z);
+        const h = 54 * z;
+        const w = h * (nodeSpr.width / nodeSpr.height);
+        ctx.drawImage(nodeSpr, ox - w * 0.5, y - h + 12 * z, w, h);
+        return;
+      }
       // Камни, руды, металлолом, споры, ракушки
       const colors = {
         rock: '#8f8b81',
