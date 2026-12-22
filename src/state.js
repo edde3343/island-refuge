@@ -69,6 +69,9 @@ export function createInitialState() {
     cat: { x: 4.5, y: 2.8, targetX: 4.5, targetY: 2.8, wait: 1.5 },
     garden: { stage: 2, timer: 0 }, // 0 пусто, 1 растёт, 2 готово
     stats: { mined: 0, crafted: 0, enemiesDefeated: 0, daysSurvived: 1 },
+    questStep: 0,
+    campfireUsed: false,
+    craftStarted: false,
   };
 }
 

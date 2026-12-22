@@ -285,6 +285,7 @@ function performInteract() {
   if (near.interact === 'campfire') {
     p.hp = p.maxHp;
     p.energy = p.maxEnergy;
+    state.campfireUsed = true;
     toast('Вы согрелись у костра! HP и энергия восстановлены.');
     spawnSparks(near.x, near.y - 0.5, '#ffd966', 10);
     updateHud();
@@ -418,8 +419,120 @@ document.getElementById('minimap-wrap').onclick = () => {
   updateHud();
 };
 
+const QUESTS = [
+  {
+    title: '1/7 · Первые ресурсы',
+    desc: 'Добудь 3 ресурса (Пробел / клик / Сбор)',
+    progress: () => `${Math.min(3, state.stats.mined)} / 3`,
+    done: () => state.stats.mined >= 3,
+    rewardText: '+20🪙',
+    reward: () => { state.coins += 20; },
+    hint: 'Подойди к дереву, кусту или камню и нажми Пробел (или кнопку «Сбор» на телефоне).',
+  },
+  {
+    title: '2/7 · Первый крафт',
+    desc: 'Открой КРАФТ и сделай 1 предмет',
+    progress: () => state.stats.crafted >= 1 || state.craftStarted ? '1 / 1' : '0 / 1',
+    done: () => state.stats.crafted >= 1 || state.craftStarted,
+    rewardText: '+25🪙',
+    reward: () => { state.coins += 25; },
+    tab: 'craft',
+    hint: 'Нажми вкладку «КРАФТ» внизу и добавь любой рецепт в очередь (например, верёвку).',
+  },
+  {
+    title: '3/7 · Тепло очага',
+    desc: 'Подойди к костру и нажми E',
+    progress: () => state.campfireUsed ? '1 / 1' : '0 / 1',
+    done: () => !!state.campfireUsed,
+    rewardText: '+15🪙, +2 Ягоды',
+    reward: () => { state.coins += 15; addToInventory(state, 'berries', 2); },
+    hint: 'Костёр находится рядом с домом. Подойди к нему и нажми E, чтобы восстановить HP и энергию.',
+  },
+  {
+    title: '4/7 · Укрепление базы',
+    desc: 'Улучши Дом до Ур. 2',
+    progress: () => `Ур. ${state.houseLevel} / 2`,
+    done: () => state.houseLevel >= 2,
+    rewardText: '+50🪙',
+    reward: () => { state.coins += 50; },
+    tab: 'house',
+    hint: 'Открой вкладку «ДОМ» и нажми «Улучшить дом». Откроются Плавильня, Ткацкий станок и Кухня!',
+  },
+  {
+    title: '5/7 · Первый аванпост',
+    desc: 'Построй любой аванпост в биоме',
+    progress: () => `${Object.values(state.outposts).filter(o => o.level > 0).length} / 1`,
+    done: () => Object.values(state.outposts).some(o => o.level > 0),
+    rewardText: '+80🪙',
+    reward: () => { state.coins += 80; },
+    tab: 'outposts',
+    hint: 'Вкладка «АВАНПОСТЫ» покажет дистанцию до постов. Победи стражей и построй автодобычу!',
+  },
+  {
+    title: '6/7 · Маяк-убежище',
+    desc: 'Улучши Дом до Ур. 5',
+    progress: () => `Ур. ${state.houseLevel} / 5`,
+    done: () => state.houseLevel >= 5,
+    rewardText: '+150🪙',
+    reward: () => { state.coins += 150; },
+    tab: 'house',
+    hint: 'Собирай железо, золото, детали и улучшай Дом до 5-го уровня — откроется финальная цель.',
+  },
+  {
+    title: '7/7 · Спасение!',
+    desc: 'Подай «Радиосигнал спасения» в Доме',
+    progress: () => {
+      const a = Math.min(1, countTotal(state, 'optical_module'));
+      const b = Math.min(1, countTotal(state, 'generator'));
+      const c = Math.min(2, countTotal(state, 'microchip'));
+      return `${a + b + c} / 4 деталей`;
+    },
+    done: () => !!state.won,
+    rewardText: 'Победа!',
+    reward: () => {},
+    tab: 'house',
+    hint: 'Скрафти Оптический модуль, Генератор и 2 Микросхемы (Инженерный стол и Лаборатория), затем подай сигнал во вкладке «ДОМ».',
+  },
+];
+
+function checkQuests() {
+  while (state.questStep < QUESTS.length) {
+    const q = QUESTS[state.questStep];
+    if (q.done()) {
+      q.reward();
+      toast(`✅ Выполнено: ${q.title}! Награда: ${q.rewardText}`);
+      addPopup(state.player.x, state.player.y - 1.3, `Цель! ${q.rewardText}`, '#ffe58f');
+      state.questStep++;
+    } else {
+      break;
+    }
+  }
+  const qt = document.getElementById('quest-title');
+  const qd = document.getElementById('quest-desc');
+  const qp = document.getElementById('quest-progress');
+  if (!qt || !qd || !qp) return;
+  if (state.questStep >= QUESTS.length) {
+    qt.textContent = '🎉 Остров освоен!';
+    qd.textContent = 'Свободная игра';
+    qp.textContent = 'Все цели выполнены';
+  } else {
+    const q = QUESTS[state.questStep];
+    qt.textContent = `🎯 ${q.title}`;
+    qd.textContent = q.desc;
+    qp.textContent = `${q.progress()} · Награда: ${q.rewardText}`;
+  }
+}
+
+document.getElementById('quest-tracker').onclick = () => {
+  const q = QUESTS[state.questStep];
+  if (!q) { toast('Все цели выполнены! Можно свободно обустраивать остров.'); return; }
+  toast(q.hint);
+  if (q.tab) openTab(q.tab);
+};
+
 // ---------- HUD И ВКЛАДКИ ----------
 function updateHud() {
+  checkQuests();
   const p = state.player;
   document.getElementById('hp-fill').style.width = `${(p.hp / p.maxHp) * 100}%`;
   document.getElementById('hp-text').textContent = `HP ${Math.round(p.hp)}/${p.maxHp}`;
@@ -640,6 +753,7 @@ function renderTab() {
         const r = RECIPES.find(x => x.id === b.dataset.craft);
         if (r && state.craftQueue.length < 4 && consumeFromTotal(state, r.in)) {
           state.craftQueue.push({ recipeId: r.id, remaining: r.time, total: r.time, station: r.station, out: r.out, qty: r.qty });
+          state.craftStarted = true;
           toast(`Добавлено в очередь: ${ITEMS[r.out].name}`);
           renderTab(); updateHud();
         }
