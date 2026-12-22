@@ -219,6 +219,31 @@ export class Renderer {
       }
     }
 
+    // Пульсирующее золотое кольцо у ближайшего объекта взаимодействия
+    let nearObj = null;
+    let nearDist = 2.8;
+    let nearColor = '#ffe07d';
+    for (const st of this.world.structures) {
+      const d = Math.hypot(st.x - state.player.x, st.y - state.player.y);
+      if (d < nearDist) { nearDist = d; nearObj = st; nearColor = '#ffe07d'; }
+    }
+    if (!nearObj) {
+      for (const n of this.world.nodes) {
+        if (n.respawnTimer > 0) continue;
+        const d = Math.hypot(n.x - state.player.x, n.y - state.player.y);
+        if (d < 2.3) { nearDist = d; nearObj = n; nearColor = '#9ef0ff'; }
+      }
+    }
+    if (nearObj) {
+      const s = this.worldToScreen(nearObj.x, nearObj.y, cam);
+      const pulse = 1 + Math.sin(this.time * 6) * 0.08;
+      ctx.strokeStyle = nearColor;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.ellipse(s.x, s.y + 3 * cam.zoom, 30 * cam.zoom * pulse, 13 * cam.zoom * pulse, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
     // Отрисовка Y-отсортированных объектов
     for (const item of drawList) {
       const s = this.worldToScreen(item.obj.x, item.obj.y, cam);

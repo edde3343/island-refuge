@@ -10,6 +10,7 @@ import {
   addToStorage, dropHeaviestStack, pickDailyOrders,
 } from './state.js';
 import { Renderer } from './renderer.js';
+import { sfx } from './audio.js';
 
 const canvas = document.getElementById('gameCanvas');
 const minimapCanvas = document.getElementById('minimapCanvas');
@@ -185,6 +186,7 @@ function performMineOrAttack() {
   p.energy = Math.max(0, p.energy - 10);
   bestNode.hp -= 1 + Math.max(0, toolTier - 1);
   bestNode.hitTimer = 0.22;
+  sfx.hit();
   spawnSparks(bestNode.x, bestNode.y - 0.3, bestNode.type === 'tree' ? '#b88b5a' : '#ffd266', 8);
 
   if (bestNode.hp <= 0) {
@@ -520,6 +522,7 @@ function checkQuests() {
     const q = QUESTS[state.questStep];
     if (q.done()) {
       q.reward();
+      sfx.quest();
       toast(`✅ Выполнено: ${q.title}! Награда: ${q.rewardText}`);
       addPopup(state.player.x, state.player.y - 1.3, `Цель! ${q.rewardText}`, '#ffe58f');
       state.questStep++;
@@ -608,6 +611,12 @@ document.getElementById('btn-settings').onclick = () => {
       </div>
     </div>
     <div class="card" style="margin-bottom:10px;">
+      <div class="card-title">🔊 Звуки</div>
+      <div class="row">
+        <button class="btn ${sfx.enabled ? 'green' : ''}" id="btn-toggle-sfx">${sfx.enabled ? 'Звук: Вкл' : 'Звук: Выкл'}</button>
+      </div>
+    </div>
+    <div class="card" style="margin-bottom:10px;">
       <div class="card-title">📘 Обучение</div>
       <div class="card-sub">Пошаговое обучение основным механикам с таймером на 2 минуты.</div>
       <div class="row">
@@ -627,6 +636,11 @@ document.getElementById('btn-settings').onclick = () => {
   zInput.oninput = () => {
     cam.zoom = parseFloat(zInput.value);
     zVal.textContent = `${Math.round(cam.zoom * 100)}%`;
+  };
+  document.getElementById('btn-toggle-sfx').onclick = () => {
+    sfx.setEnabled(!sfx.enabled);
+    if (sfx.enabled) sfx.ui();
+    document.getElementById('btn-settings').click();
   };
   document.getElementById('btn-replay-tut').onclick = () => {
     tutRemaining = 120;
