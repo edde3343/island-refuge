@@ -425,19 +425,29 @@ canvas.addEventListener('pointermove', (e) => {
   }
 });
 
+let selectedObj = null;
 canvas.addEventListener('pointerdown', (e) => {
   if (!state.started) return;
   const rect = canvas.getBoundingClientRect();
   const w = renderer.screenToWorld(e.clientX - rect.left, e.clientY - rect.top, cam);
   const found = findObjectAtWorld(w.x, w.y);
   if (found) {
-    inspectInfo = { ...found, timer: 2.0 };
+    if (selectedObj === found.obj) {
+      // Второе нажатие на тот же объект — начинаем движение к нему
+      inspectInfo = { ...found, timer: 2.0 };
+      moveTarget = { x: found.obj.x, y: found.obj.y };
+      if (Math.hypot(found.obj.x - state.player.x, found.obj.y - state.player.y) < 2.2) {
+        performMineOrAttack();
+      }
+    } else {
+      // Первое нажатие — только выделение и подпись на 2 секунды
+      selectedObj = found.obj;
+      inspectInfo = { ...found, timer: 2.0 };
+    }
+    return;
   }
+  selectedObj = null;
   moveTarget = { x: w.x, y: w.y };
-  // Если кликнули рядом с героем — сразу удар/сбор
-  if (Math.hypot(w.x - state.player.x, w.y - state.player.y) < 2.2) {
-    performMineOrAttack();
-  }
 });
 
 // Мобильный джойстик (nipplejs)
