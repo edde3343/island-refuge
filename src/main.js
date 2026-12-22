@@ -32,6 +32,9 @@ let fpsVal = 60;
 let autosaveTimer = 0;
 let smokeTimer = 0;
 let joyVec = { x: 0, y: 0 };
+let restMode = null; // 'campfire' | 'bed' | null
+let restTimer = 0;
+let restTotal = 1;
 
 // Спавним стражей у непостроенных аванпостов
 for (const o of OUTPOSTS) {
@@ -286,10 +289,12 @@ function performInteract() {
   if (!near) { performMineOrAttack(); return; }
 
   if (near.interact === 'campfire') {
-    p.hp = p.maxHp;
-    p.energy = p.maxEnergy;
+    restMode = 'campfire';
+    restTimer = 10;
+    restTotal = 10;
     state.campfireUsed = true;
-    toast('Вы согрелись у костра! HP и энергия восстановлены.');
+    sfx.campfire();
+    toast('Вы греетесь у костра (10 сек)... Не двигайтесь для полного восстановления.');
     spawnSparks(near.x, near.y - 0.5, '#ffd966', 10);
     updateHud();
   } else if (near.interact === 'garden') {
@@ -848,6 +853,7 @@ function renderTab() {
           </div>
         ` : `<div class="card-sub"><b>Максимальный уровень дома достигнут!</b></div>`}
         <div class="row" style="margin-top:6px;">
+          <button class="btn green" id="btn-rest-bed">🛏️ Прилечь на кровать (5 сек)</button>
           <button class="btn gold" id="btn-rescue-signal" ${canWin ? '' : 'disabled'}>
             📡 Подать «Радиосигнал спасения» (${formatCost(FINAL_REQUIREMENT.items)})
           </button>
@@ -879,6 +885,15 @@ function renderTab() {
         toast(`Дом улучшен до уровня ${state.houseLevel}!`);
         renderTab(); updateHud();
       }
+    };
+    const bedBtn = document.getElementById('btn-rest-bed');
+    if (bedBtn) bedBtn.onclick = () => {
+      restMode = 'bed';
+      restTimer = 5;
+      restTotal = 5;
+      sfx.campfire();
+      openTab('world');
+      toast('Вы прилегли на кровать (5 сек)... Не двигайтесь!');
     };
     const armorBtn = document.getElementById('btn-toggle-armor');
     if (armorBtn) armorBtn.onclick = () => {
@@ -1278,11 +1293,36 @@ function update(dt) {
   if (isWalkable(nx, p.y)) p.x = nx;
   if (isWalkable(p.x, ny)) p.y = ny;
   if (Math.abs(vx) > 0.15) p.facing = vx > 0 ? 1 : -1;
-  if (Math.hypot(vx, vy) > 0.2) p.walkPhase += dt * 1.4;
+  if (Math.hypot(vx, vy) > 0.2) {
+    p.walkPhase += dt * 1.4;
+    if (restMode && restTimer > 0) {
+      restMode = null;
+      restTimer = 0;
+      toast('Отдых прерван.');
+    }
+  }
 
-  // Пассивная регенерация энергии у базы (медленная — еда и костёр важнее!)
-  if (isInsideSafeZone(p.x, p.y)) {
-    p.energy = Math.min(p.maxEnergy, p.energy + dt * 0.7);
+  // Отдых у костра (10 сек) или на кровати (5 сек), а также повышенный расход энергии ночью
+  const isNightTime = state.timeOfDay > 0.85 || state.timeOfDay < 0.16;
+  if (restMode && restTimer > 0) {
+    restTimer -= dt;
+    p.hp = Math.min(p.maxHp, p.hp + (p.maxHp / restTotal) * dt);
+    p.energy = Math.min(p.maxEnergy, p.energy + (p.maxEnergy / restTotal) * dt);
+    if (restTimer <= 0) {
+      p.hp = p.maxHp;
+      p.energy = p.maxEnergy;
+      const doneMode = restMode;
+      restMode = null;
+      restTimer = 0;
+      sfx.campfire();
+      toast(doneMode === 'bed' ? 'Вы выспались на кровати! HP и энергия 100%.' : 'Вы согрелись у костра! HP и энергия 100%.');
+      updateHud();
+    }
+  } else if (isNightTime) {
+    const nightDrain = isInsideSafeZone(p.x, p.y) ? 0.6 : (getCurrentBiomeId() === 'swamp' && !p.lanternOn ? 3.2 : 1.4);
+    p.energy = Math.max(0, p.energy - dt * nightDrain);
+  } else if (isInsideSafeZone(p.x, p.y)) {
+    p.energy = Math.min(p.maxEnergy, p.energy + dt * 0.45);
   } else if (getCurrentBiomeId() === 'swamp' && !p.lanternOn) {
     p.energy = Math.max(0, p.energy - dt * 2.5);
   }
