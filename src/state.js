@@ -243,14 +243,25 @@ export function loadState() {
     if (!raw) return createInitialState();
     const parsed = JSON.parse(raw);
     const base = createInitialState();
+    const mergedOutposts = { ...base.outposts };
+    if (parsed.outposts && typeof parsed.outposts === 'object') {
+      for (const o of OUTPOSTS) {
+        if (parsed.outposts[o.id]) {
+          mergedOutposts[o.id] = { ...base.outposts[o.id], ...parsed.outposts[o.id] };
+        }
+      }
+    }
     const merged = {
       ...base,
       ...parsed,
+      coins: Math.max(0, Number.isFinite(parsed.coins) ? Math.floor(parsed.coins) : base.coins),
       player: { ...base.player, ...(parsed.player || {}) },
-      outposts: { ...base.outposts, ...(parsed.outposts || {}) },
+      outposts: mergedOutposts,
       stats: { ...base.stats, ...(parsed.stats || {}) },
       garden: { ...base.garden, ...(parsed.garden || {}) },
       cat: { ...base.cat, ...(parsed.cat || {}) },
+      shopSlots: Array.isArray(parsed.shopSlots) && parsed.shopSlots.length === 4 ? parsed.shopSlots : base.shopSlots,
+      orders: Array.isArray(parsed.orders) && parsed.orders.length > 0 ? parsed.orders : pickDailyOrders(parsed.day || 1),
     };
     applyOfflineProgress(merged);
     return merged;
@@ -283,7 +294,7 @@ export function applyOfflineProgress(state) {
   for (const o of OUTPOSTS) {
     const op = state.outposts[o.id];
     if (!op || op.level <= 0) continue;
-    const interval = o.level === 3 ? 30 : op.level === 2 ? 45 : 60;
+    const interval = op.level === 3 ? 30 : op.level === 2 ? 45 : 60;
     const gained = Math.floor(elapsedSec / interval);
     if (gained > 0) {
       op.buffer = Math.min(30 * op.level, op.buffer + gained);

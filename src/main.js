@@ -764,8 +764,8 @@ const QUESTS = [
     desc: 'Добудь 3 ресурса',
     progress: () => `${Math.min(3, state.stats.mined)} / 3`,
     done: () => state.stats.mined >= 3,
-    rewardText: '+8🪙',
-    reward: () => { state.coins += 8; },
+    rewardText: '+6🪙',
+    reward: () => { state.coins += 6; },
     hint: 'Собери ещё немного дерева, камня или ягод рядом с базой.',
   },
   {
@@ -773,8 +773,8 @@ const QUESTS = [
     desc: () => `Поймай 1 рыбу на причале ${actHint()}`,
     progress: () => `${Math.min(1, state.fishCaught || 0)} / 1`,
     done: () => (state.fishCaught || 0) >= 1,
-    rewardText: '+10🪙',
-    reward: () => { state.coins += 10; },
+    rewardText: '+8🪙',
+    reward: () => { state.coins += 8; },
     hint: () => `Иди к причалу с лодкой на юго-востоке берега и нажми ${actHint()}, чтобы поймать рыбу.`,
   },
   {
@@ -782,8 +782,8 @@ const QUESTS = [
     desc: () => `Подойди к костру и нажми ${actHint()}`,
     progress: () => state.campfireUsed ? '1 / 1' : '0 / 1',
     done: () => !!state.campfireUsed,
-    rewardText: '+6🪙, +1 Ягода',
-    reward: () => { state.coins += 6; addToInventory(state, 'berries', 1); },
+    rewardText: '+5🪙, +1 Ягода',
+    reward: () => { state.coins += 5; addToInventory(state, 'berries', 1); },
     hint: () => `Костёр находится рядом с домом. Нажми ${actHint()}, чтобы восстановить HP и энергию.`,
   },
   {
@@ -791,8 +791,8 @@ const QUESTS = [
     desc: () => `У Верстака / Плавильни ${actHint()} сделай 1 предмет`,
     progress: () => state.stats.crafted >= 1 || state.craftStarted ? '1 / 1' : '0 / 1',
     done: () => state.stats.crafted >= 1 || state.craftStarted,
-    rewardText: '+12🪙',
-    reward: () => { state.coins += 12; },
+    rewardText: '+10🪙',
+    reward: () => { state.coins += 10; },
     tab: 'craft',
     hint: () => `Подойди вплотную к Верстаку или Плавильне, нажми ${actHint()} и поставь 1 предмет в очередь.`,
   },
@@ -801,8 +801,8 @@ const QUESTS = [
     desc: () => `Открой Склад-амбар ${actHint()}`,
     progress: () => state.storageOpened ? '1 / 1' : '0 / 1',
     done: () => !!state.storageOpened,
-    rewardText: '+10🪙',
-    reward: () => { state.coins += 10; },
+    rewardText: '+8🪙',
+    reward: () => { state.coins += 8; },
     tab: 'storage',
     hint: () => `Подойди вплотную к Складу-амбару (левее дома) и нажми ${actHint()}, чтобы разгрузить рюкзак.`,
   },
@@ -811,8 +811,8 @@ const QUESTS = [
     desc: 'Улучши Дом до Ур. 2',
     progress: () => `Ур. ${state.houseLevel} / 2`,
     done: () => state.houseLevel >= 2,
-    rewardText: '+25🪙',
-    reward: () => { state.coins += 25; },
+    rewardText: '+20🪙',
+    reward: () => { state.coins += 20; },
     tab: 'house',
     hint: () => `Подойди к Дому, нажми ${actHint()} и улучши его. Откроются Плавильня, Ткацкий станок и Кухня!`,
   },
@@ -821,8 +821,8 @@ const QUESTS = [
     desc: 'Построй любой аванпост в биоме',
     progress: () => `${Object.values(state.outposts).filter(o => o.level > 0).length} / 1`,
     done: () => Object.values(state.outposts).some(o => o.level > 0),
-    rewardText: '+40🪙',
-    reward: () => { state.coins += 40; },
+    rewardText: '+30🪙',
+    reward: () => { state.coins += 30; },
     tab: 'outposts',
     hint: () => `Дойди до аванпоста, победи стражей и нажми ${actHint()} для постройки автодобычи.`,
   },
@@ -1459,15 +1459,31 @@ function renderTab() {
       </div>`;
     }).join('');
 
+    const sellable = state.inventory.filter(s => ITEMS[s.id] && (ITEMS[s.id].cat === 'res' || ITEMS[s.id].cat === 'mat' || ITEMS[s.id].cat === 'food') && s.qty > 0);
     const shopHtml = state.shopSlots.map((slot, i) => {
       if (!slot) {
+        const opts = sellable.map(s => {
+          const it = ITEMS[s.id];
+          const qty = Math.min(s.qty, 3);
+          const price = Math.max(1, it.value * qty);
+          const fee = Math.round(price * 0.13);
+          const net = Math.max(1, price - fee);
+          return `<option value="${s.id}">${it.icon} ${it.name} ×${qty} (${price}🪙, −${fee} комис. = ${net}🪙)</option>`;
+        }).join('');
         return `<div class="card"><div class="card-title">Слот ${i + 1}: пусто</div>
-          <div class="card-sub">Комиссия 10%, потолок 1.65× цены</div>
-          <button class="btn" data-list-slot="${i}">Выставить предмет</button></div>`;
+          <div class="card-sub">Комиссия 13% · Продажа за 36 сек · до 3 шт.</div>
+          ${sellable.length > 0
+            ? `<select class="kb-btn" data-sell-select="${i}" style="width:100%;text-align:left;">${opts}</select>
+               <button class="btn gold" data-list-slot="${i}">Выставить предмет</button>`
+            : `<div class="card-sub">Нет подходящих предметов в рюкзаке.</div>`}
+        </div>`;
       }
       const it = ITEMS[slot.itemId];
+      const fee = Math.round(slot.price * 0.13);
+      const net = Math.max(1, slot.price - fee);
       return `<div class="card"><div class="card-title">${it.icon} ${it.name} ×${slot.qty}</div>
-        <div class="card-sub">Цена: ${slot.price}🪙 · В продаже</div></div>`;
+        <div class="card-sub">Цена: ${slot.price}🪙 · На руки: ${net}🪙 (−${fee})</div>
+        <div class="card-sub">Осталось: ~${Math.max(1, Math.ceil(slot.timer))} сек</div></div>`;
     }).join('');
 
     const ferryHtml = state.lostBag
@@ -1521,14 +1537,19 @@ function renderTab() {
     panelBody.querySelectorAll('[data-list-slot]').forEach(btn => {
       btn.onclick = () => {
         const idx = parseInt(btn.dataset.listSlot, 10);
-        const candidate = state.inventory.find(s => ITEMS[s.id] && ITEMS[s.id].cat === 'res');
-        if (!candidate) { toast('Нет ресурсов в рюкзаке для продажи!'); return; }
+        if (state.shopSlots[idx]) return;
+        const sel = panelBody.querySelector(`[data-sell-select="${idx}"]`);
+        const itemId = sel ? sel.value : null;
+        const candidate = itemId ? state.inventory.find(s => s.id === itemId && s.qty > 0) : null;
+        if (!candidate) { toast('Нет выбранного предмета в рюкзаке!'); return; }
         const it = ITEMS[candidate.id];
         const qty = Math.min(candidate.qty, 3);
-        const price = Math.max(1, Math.round(it.value * qty * 1.05));
+        const price = Math.max(1, it.value * qty);
+        const fee = Math.round(price * 0.13);
+        const net = Math.max(1, price - fee);
         removeFromInventory(state, candidate.id, qty);
-        state.shopSlots[idx] = { itemId: candidate.id, qty, price, timer: 12 };
-        toast(`Выставлено: ${it.name} ×${qty} за ${price}🪙`);
+        state.shopSlots[idx] = { itemId: candidate.id, qty, price, timer: 36 };
+        toast(`Выставлено: ${it.name} ×${qty} за ${price}🪙 (получите ${net}🪙)`);
         renderTab(); updateHud();
       };
     });
@@ -1541,6 +1562,7 @@ function renderTab() {
       <div class="grid-cards">${state.orders.map(o => `
       <div class="card">
         <div class="card-title">${o.title}</div>
+        ${o.tier ? `<div class="card-sub">Сложность: <b>${o.tier}</b></div>` : ''}
         <div class="card-sub">Нужно: ${formatCost(o.need)}</div>
         <div class="card-sub">Награда: <b>+${o.rewardCoins}🪙</b></div>
         <button class="btn ${o.done ? '' : 'green'}" data-order="${o.uid}" ${o.done || !canAfford(o.need) ? 'disabled' : ''}>${o.done ? 'Выполнено' : 'Сдать заказ'}</button>
@@ -1563,6 +1585,8 @@ function renderTab() {
       const op = state.outposts[o.id];
       const resIt = ITEMS[o.resource];
       const dist = Math.round(Math.hypot(o.x - state.player.x, o.y - state.player.y));
+      const rateSec = op.level === 3 ? 30 : op.level === 2 ? 45 : 60;
+      const cap = 30 * Math.max(1, op.level);
       return `<div class="card">
         <div class="card-title">${o.name}</div>
         <div class="card-sub">Добыча: ${resIt.icon} ${resIt.name} · Дистанция: ${dist} м</div>
@@ -1570,7 +1594,8 @@ function renderTab() {
         ${op.level === 0
           ? `<div class="card-sub">Постройка: ${formatCost(o.cost)}</div>
              <button class="btn green" data-build-op="${o.id}" ${op.guardiansLeft > 0 || !canAfford(o.cost) ? 'disabled' : ''}>Построить</button>`
-          : `<div class="card-sub">Буфер: <b>${op.buffer} шт.</b></div>
+          : `<div class="card-sub">Буфер: <b>${op.buffer} / ${cap} шт.</b> · 1 шт. / ${rateSec}с</div>
+             ${op.level < 3 ? `<div class="card-sub">Апгрейд: ${formatCost(o.upgradeCost)}</div>` : ''}
              <div class="row">
                <button class="btn gold" data-collect-op="${o.id}" ${op.buffer <= 0 ? 'disabled' : ''}>Забрать на склад</button>
                ${op.level < 3 ? `<button class="btn" data-up-op="${o.id}" ${canAfford(o.upgradeCost) ? '' : 'disabled'}>Апгрейд</button>` : ''}
@@ -1705,15 +1730,16 @@ function updateBackgroundTimers(dt) {
       op.buffer = Math.min(30 * op.level, op.buffer + 1);
     }
   }
-  // Продажи в моей лавке (комиссия 10%)
+  // Продажи в моей лавке (комиссия 13%)
   for (let i = 0; i < state.shopSlots.length; i++) {
     const s = state.shopSlots[i];
     if (!s) continue;
     s.timer -= dt;
     if (s.timer <= 0) {
-      const net = Math.round(s.price * 0.9);
+      const fee = Math.round(s.price * 0.13);
+      const net = Math.max(1, s.price - fee);
       state.coins += net;
-      toast(`Продано в лавке! +${net}🪙 (комиссия 10%)`);
+      toast(`Продано в лавке! +${net}🪙 (комиссия 13%)`);
       state.shopSlots[i] = null;
       if (activeTab === 'market') renderTab();
     }

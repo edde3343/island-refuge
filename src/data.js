@@ -73,7 +73,7 @@ export const ITEMS = {
   hide: { id: 'hide', name: 'Шкура', icon: '🦌', weight: 550, maxStack: 20, cat: 'res', value: 18 },
 
   // Полуфабрикаты и крафт
-  plank: { id: 'plank', name: 'Доска', icon: '📏', weight: 400, maxStack: 40, cat: 'mat', value: 9 },
+  plank: { id: 'plank', name: 'Доска', icon: '📏', weight: 400, maxStack: 40, cat: 'mat', value: 6 },
   rope: { id: 'rope', name: 'Верёвка', icon: '🪢', weight: 250, maxStack: 30, cat: 'mat', value: 10 },
   cloth: { id: 'cloth', name: 'Ткань', icon: '🧵', weight: 220, maxStack: 30, cat: 'mat', value: 16 },
   brick: { id: 'brick', name: 'Кирпич', icon: '🟫', weight: 800, maxStack: 30, cat: 'mat', value: 15 },
@@ -85,7 +85,7 @@ export const ITEMS = {
   wire: { id: 'wire', name: 'Провод', icon: '〰️', weight: 200, maxStack: 30, cat: 'mat', value: 22 },
 
   // Еда и восстановление
-  fried_fish: { id: 'fried_fish', name: 'Жареная рыба', icon: '🍳', weight: 400, maxStack: 20, cat: 'food', value: 24, heal: 28, energy: 38 },
+  fried_fish: { id: 'fried_fish', name: 'Жареная рыба', icon: '🍳', weight: 400, maxStack: 20, cat: 'food', value: 20, heal: 28, energy: 38 },
   tea: { id: 'tea', name: 'Травяной чай', icon: '🍵', weight: 250, maxStack: 20, cat: 'food', value: 20, heal: 18, energy: 45 },
   stew: { id: 'stew', name: 'Лесное рагу', icon: '🍲', weight: 550, maxStack: 15, cat: 'food', value: 38, heal: 48, energy: 60 },
   salve: { id: 'salve', name: 'Целебная мазь', icon: '🩹', weight: 200, maxStack: 15, cat: 'food', value: 32, heal: 65, energy: 10 },
@@ -212,12 +212,18 @@ export const BARTER_OFFERS = [
 ];
 
 export const ORDER_TEMPLATES = [
-  { id: 'o1', title: 'Дрова для печи соседа', need: { wood: 14 }, rewardCoins: 16 },
-  { id: 'o2', title: 'Свежий улов', need: { fish: 6 }, rewardCoins: 22 },
-  { id: 'o3', title: 'Корзина лесных ягод', need: { berries: 12 }, rewardCoins: 18 },
-  { id: 'o4', title: 'Строительный камень', need: { stone: 12 }, rewardCoins: 20 },
-  { id: 'o5', title: 'Медные заготовки', need: { copper_ingot: 3 }, rewardCoins: 34 },
-  { id: 'o6', title: 'Крепкие верёвки', need: { rope: 6 }, rewardCoins: 24 },
+  // Простые (базовые ресурсы)
+  { id: 'o1', tier: 'Простой', title: 'Дрова для печи соседа', need: { wood: 10 }, rewardCoins: 38 },
+  { id: 'o2', tier: 'Простой', title: 'Свежий улов', need: { fish: 4 }, rewardCoins: 46 },
+  { id: 'o3', tier: 'Простой', title: 'Корзина лесных ягод', need: { berries: 8 }, rewardCoins: 45 },
+  { id: 'o4', tier: 'Простой', title: 'Строительный камень', need: { stone: 8 }, rewardCoins: 38 },
+  // Средние (обработанные материалы)
+  { id: 'o5', tier: 'Средний', title: 'Медные заготовки', need: { copper_ingot: 2 }, rewardCoins: 56 },
+  { id: 'o6', tier: 'Средний', title: 'Крепкие верёвки', need: { rope: 4 }, rewardCoins: 40 },
+  { id: 'o7', tier: 'Средний', title: 'Кирпичная кладка', need: { brick: 3 }, rewardCoins: 45 },
+  // Сложные (редкие материалы)
+  { id: 'o8', tier: 'Сложный', title: 'Железные детали', need: { iron_ingot: 2, gear: 1 }, rewardCoins: 108 },
+  { id: 'o9', tier: 'Сложный', title: 'Электроника для маяка', need: { electronics: 2, wire: 2 }, rewardCoins: 112 },
 ];
 
 export const FURNITURE_ITEMS = [
