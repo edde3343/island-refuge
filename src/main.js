@@ -350,9 +350,11 @@ function performMineOrAttack() {
 }
 
 function fishAtPier() {
+  if ((state.fishCooldown || 0) > 0) { toast('Рыба пока не клюёт...'); return; }
   if (state.player.energy < 14) { toast('Мало энергии для рыбалки (нужно 14)!'); return; }
   if (!canAddToInventory(state, 'fish', 1, false)) { toast('Нет места в рюкзаке!'); return; }
   state.player.energy -= 14;
+  state.fishCooldown = 30;
   addToInventory(state, 'fish', 1);
   state.fishCaught = (state.fishCaught || 0) + 1;
   addPopup(state.player.x, state.player.y - 1.0, '+1 🐟 Рыба', '#9ef0ff');
@@ -1666,6 +1668,10 @@ function updateBackgroundTimers(dt) {
       state.garden.stage = 2;
       toast('Урожай на грядке созрел!');
     }
+  }
+  // Кулдаун рыбалки
+  if (state.fishCooldown > 0) {
+    state.fishCooldown = Math.max(0, state.fishCooldown - dt);
   }
 }
 
