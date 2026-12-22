@@ -2,10 +2,10 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>ОСТРОВ: Последнее убежище</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏝️</text></svg>" />
-  <link rel="stylesheet" href="./styles.css?v=20" />
+  <link rel="stylesheet" href="./styles.css?v=26" />
 </head>
 <body>
   <canvas id="gameCanvas"></canvas>
@@ -99,7 +99,19 @@
     </div>
   </div>
 
+  <!-- Окно подтверждения (Да / Отмена) -->
+  <div id="confirm-overlay">
+    <div id="confirm-card" class="wood-panel">
+      <div id="confirm-title"></div>
+      <div id="confirm-text"></div>
+      <div class="row" style="justify-content:center;margin-top:12px;">
+        <button class="btn green" id="confirm-yes">Да</button>
+        <button class="btn" id="confirm-no">Отмена</button>
+      </div>
+    </div>
+  </div>
+
   <script src="./vendor/nipplejs.min.js"></script>
-  <script type="module" src="./src/main.js?v=25"></script>
+  <script type="module" src="./src/main.js?v=26"></script>
 </body>
 </html>

@@ -9,8 +9,125 @@ import {
   canAddToInventory, addToInventory, removeFromInventory, consumeFromTotal,
   addToStorage, dropHeaviestStack, pickDailyOrders,
 } from './state.js';
-import { Renderer } from './renderer.js?v=20';
+import { Renderer } from './renderer.js?v=26';
 import { sfx } from './audio.js';
+
+const CONTROLS_KEY = 'island_refuge_controls_v1';
+const DEFAULT_CONTROLS = {
+  up: ['KeyW', 'ArrowUp'],
+  down: ['KeyS', 'ArrowDown'],
+  left: ['KeyA', 'ArrowLeft'],
+  right: ['KeyD', 'ArrowRight'],
+  run: ['ShiftLeft', 'ShiftRight'],
+  mine: ['Space', null],
+  interact: ['KeyE', null],
+  lantern: ['KeyF', null],
+  backpack: ['KeyI', 'KeyB'],
+  slot1: ['Digit1', null],
+  slot2: ['Digit2', null],
+  slot3: ['Digit3', null],
+  slot4: ['Digit4', null],
+  slot5: ['Digit5', null],
+  slot6: ['Digit6', null],
+  slot7: ['Digit7', null],
+  slot8: ['Digit8', null],
+};
+const ACTION_LABELS = {
+  up: 'Вверх', down: 'Вниз', left: 'Влево', right: 'Вправо',
+  run: 'Бег', mine: 'Удар / Сбор', interact: 'Взаимодействие',
+  lantern: 'Фонарь', backpack: 'Рюкзак',
+  slot1: 'Слот 1', slot2: 'Слот 2', slot3: 'Слот 3', slot4: 'Слот 4',
+  slot5: 'Слот 5', slot6: 'Слот 6', slot7: 'Слот 7', slot8: 'Слот 8',
+};
+
+function loadControls() {
+  try {
+    const raw = localStorage.getItem(CONTROLS_KEY);
+    if (!raw) return structuredClone(DEFAULT_CONTROLS);
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return structuredClone(DEFAULT_CONTROLS);
+    const out = {};
+    for (const k of Object.keys(DEFAULT_CONTROLS)) {
+      const v = parsed[k];
+      if (Array.isArray(v) && v.length === 2) {
+        out[k] = [typeof v[0] === 'string' ? v[0] : null, typeof v[1] === 'string' ? v[1] : null];
+      } else {
+        out[k] = [...DEFAULT_CONTROLS[k]];
+      }
+    }
+    return out;
+  } catch {
+    return structuredClone(DEFAULT_CONTROLS);
+  }
+}
+
+let controls = loadControls();
+function saveControls() {
+  try { localStorage.setItem(CONTROLS_KEY, JSON.stringify(controls)); } catch {}
+}
+function isCodeBound(action, code) {
+  const pair = controls[action];
+  return !!pair && (pair[0] === code || pair[1] === code);
+}
+function formatCode(code) {
+  if (!code) return 'нет';
+  if (code === 'Space') return 'Пробел';
+  if (code === 'ShiftLeft') return 'лев. Shift';
+  if (code === 'ShiftRight') return 'прав. Shift';
+  if (code === 'ArrowUp') return '↑';
+  if (code === 'ArrowDown') return '↓';
+  if (code === 'ArrowLeft') return '←';
+  if (code === 'ArrowRight') return '→';
+  if (code.startsWith('Key')) return code.slice(3);
+  if (code.startsWith('Digit')) return code.slice(5);
+  return code;
+}
+function primaryKey(action) {
+  const pair = controls[action];
+  return formatCode((pair && (pair[0] || pair[1])) || null);
+}
+const isCoarsePointer = () => window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+let isResetting = false;
+function safeSave() {
+  if (!isResetting) saveState(state);
+}
+
+// Снятие фокуса с кнопок интерфейса после клика, чтобы Пробел не нажимал их повторно
+document.addEventListener('click', (e) => {
+  if (e.target && e.target.tagName === 'BUTTON') e.target.blur();
+}, true);
+
+// Своё окно подтверждения (Да / Отмена) вместо системного confirm()
+const confirmOverlay = document.getElementById('confirm-overlay');
+const confirmTitle = document.getElementById('confirm-title');
+const confirmText = document.getElementById('confirm-text');
+let confirmCallback = null;
+function showConfirm(title, text, onYes) {
+  if (!confirmOverlay) return;
+  resetInputState();
+  confirmTitle.textContent = title;
+  confirmText.textContent = text;
+  confirmCallback = onYes;
+  confirmOverlay.classList.add('open');
+}
+function closeConfirm() {
+  if (confirmOverlay) confirmOverlay.classList.remove('open');
+  confirmCallback = null;
+}
+document.getElementById('confirm-yes')?.addEventListener('click', () => {
+  const cb = confirmCallback;
+  closeConfirm();
+  if (cb) cb();
+});
+document.getElementById('confirm-no')?.addEventListener('click', closeConfirm);
+
+let rebindTarget = null; // { action, slot }
+function resetInputState() {
+  for (const k of Object.keys(keys)) keys[k] = false;
+  joyVec.x = 0;
+  joyVec.y = 0;
+}
+window.addEventListener('blur', resetInputState);
 
 const canvas = document.getElementById('gameCanvas');
 const minimapCanvas = document.getElementById('minimapCanvas');
@@ -241,23 +358,55 @@ function fishAtPier() {
   updateHud();
 }
 
-function performDash() {
+function performMobileAction() {
   const p = state.player;
-  const limits = getBackpackLimits(state);
-  if (getInventoryWeight(state) > limits.maxWeight) {
-    toast('Перегруз! Рывок заблокирован.');
+  // 1. Враг в радиусе 2.4
+  for (const e of enemies) {
+    if (Math.hypot(e.x - p.x, e.y - p.y) <= 2.4) {
+      performMineOrAttack();
+      return;
+    }
+  }
+  // 2. Потерянный мешок или ящик рядом
+  if (state.lostBag && Math.hypot(state.lostBag.x - p.x, state.lostBag.y - p.y) <= 2.2) {
+    performInteract();
     return;
   }
-  if (p.dashCooldown > 0 || p.energy < 18) return;
-  let dx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joyVec.x;
-  let dy = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0) + joyVec.y;
-  const len = Math.hypot(dx, dy);
-  if (len < 0.1) { dx = p.facing; dy = 0; }
-  else { dx /= len; dy /= len; }
-  p.dashDx = dx; p.dashDy = dy;
-  p.dashTimer = 0.18;
-  p.dashCooldown = 1.1;
-  p.energy = Math.max(0, p.energy - 18);
+  for (const c of state.droppedCrates) {
+    if (Math.hypot(c.x - p.x, c.y - p.y) <= 2.2) {
+      performInteract();
+      return;
+    }
+  }
+  // 3. Ближайшее из двух: ресурс (2.3) или постройка/аванпост/персонаж (2.8)
+  let bestNode = null, bestNodeD = 2.3;
+  for (const n of world.nodes) {
+    if (n.respawnTimer > 0) continue;
+    const d = Math.hypot(n.x - p.x, n.y - p.y);
+    if (d <= bestNodeD) { bestNodeD = d; bestNode = n; }
+  }
+  let bestObj = null, bestObjD = 2.8;
+  for (const o of OUTPOSTS) {
+    const d = Math.hypot(o.x - p.x, o.y - p.y);
+    if (d <= bestObjD) { bestObjD = d; bestObj = o; }
+  }
+  for (const st of world.structures) {
+    const d = Math.hypot(st.x - p.x, st.y - p.y);
+    if (d <= bestObjD) { bestObjD = d; bestObj = st; }
+  }
+  if (bestNode && (!bestObj || bestNodeD <= bestObjD)) {
+    performMineOrAttack();
+    return;
+  }
+  if (bestObj) {
+    performInteract();
+    return;
+  }
+  // 4. Рыбалка, если рядом причал
+  const pier = world.structures.find(s => s.type === 'pier');
+  if (pier && Math.hypot(pier.x - p.x, pier.y - p.y) <= 3.2) {
+    fishAtPier();
+  }
 }
 
 function performInteract() {
@@ -357,22 +506,77 @@ function useHotbarSlot(index) {
   updateHud();
 }
 
-// ---------- ВВОД ----------
+// ---------- ВВОД (единый обработчик keydown) ----------
+const FORBIDDEN_REBIND = (code) =>
+  code === 'Escape' || code === 'Tab' ||
+  code.startsWith('Control') || code.startsWith('Alt') || code.startsWith('Meta') ||
+  /^F([1-9]|1[0-2])$/.test(code);
+
 window.addEventListener('keydown', (e) => {
+  // Режим переназначения клавиши
+  if (rebindTarget) {
+    e.preventDefault();
+    if (e.code === 'Escape') {
+      rebindTarget = null;
+      openSettings();
+      return;
+    }
+    if (e.code === 'Delete') {
+      controls[rebindTarget.action][rebindTarget.slot] = null;
+      saveControls();
+      rebindTarget = null;
+      openSettings();
+      return;
+    }
+    if (FORBIDDEN_REBIND(e.code)) {
+      toast('Эту клавишу нельзя назначить.');
+      return;
+    }
+    // Если клавиша занята — забираем у старого действия
+    let displaced = null;
+    for (const act of Object.keys(controls)) {
+      for (let s = 0; s < 2; s++) {
+        if (controls[act][s] === e.code && !(act === rebindTarget.action && s === rebindTarget.slot)) {
+          controls[act][s] = null;
+          displaced = ACTION_LABELS[act] || act;
+        }
+      }
+    }
+    controls[rebindTarget.action][rebindTarget.slot] = e.code;
+    saveControls();
+    rebindTarget = null;
+    if (displaced) toast(`Клавиша перенесена (снята с «${displaced}»).`);
+    openSettings();
+    return;
+  }
+
   keys[e.code] = true;
+
+  if (e.code === 'Escape') {
+    if (confirmOverlay && confirmOverlay.classList.contains('open')) closeConfirm();
+    else openTab('world');
+    return;
+  }
+
   if (!state.started) return;
-  if (e.code === 'Space') { e.preventDefault(); performMineOrAttack(); }
-  if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') performDash();
-  if (e.code === 'KeyE') performInteract();
-  if (e.code === 'KeyF') {
+  const paused = isGamePaused();
+
+  if (!e.repeat && isCodeBound('backpack', e.code)) {
+    if (activeTab === 'backpack' && overlay.classList.contains('open')) openTab('world');
+    else openBackpack();
+    return;
+  }
+  if (paused) return;
+
+  if (isCodeBound('mine', e.code)) { e.preventDefault(); performMineOrAttack(); }
+  if (isCodeBound('interact', e.code)) performInteract();
+  if (!e.repeat && isCodeBound('lantern', e.code)) {
     state.player.lanternOn = !state.player.lanternOn;
-    toast(state.player.lanternOn ? 'Фонарь включён [F]' : 'Фонарь выключен [F]');
+    toast(state.player.lanternOn ? 'Фонарь включён' : 'Фонарь выключен');
   }
-  if (e.code.startsWith('Digit')) {
-    const n = parseInt(e.code.replace('Digit', ''), 10);
-    if (n >= 1 && n <= 8) useHotbarSlot(n - 1);
+  for (let i = 1; i <= 8; i++) {
+    if (isCodeBound(`slot${i}`, e.code)) { useHotbarSlot(i - 1); break; }
   }
-  if (e.code === 'Escape') openTab('world');
 });
 window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 
@@ -477,7 +681,7 @@ if (joyZone && window.nipplejs) {
     mode: 'dynamic',
     color: '#f6ebd4',
     size: 100,
-    multitouch: false,
+    multitouch: true,
   });
   manager.on('move', (_evt, data) => {
     if (!data || !data.vector) return;
@@ -493,19 +697,25 @@ if (joyZone && window.nipplejs) {
 let isRunning = false;
 const mobRunBtn = document.getElementById('mob-run');
 if (mobRunBtn) {
-  mobRunBtn.onclick = () => {
+  mobRunBtn.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
     isRunning = !isRunning;
     mobRunBtn.classList.toggle('active', isRunning);
-    if (isRunning && state.player.energy < 2) {
+    if (isRunning && state.player.energy <= 1) {
       isRunning = false;
       mobRunBtn.classList.remove('active');
       toast('Мало энергии для бега!');
     }
-  };
+  });
 }
 const mobActionBtn = document.getElementById('mob-action');
 if (mobActionBtn) {
-  mobActionBtn.onclick = performInteract;
+  mobActionBtn.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    performMobileAction();
+  });
 }
 
 document.getElementById('btn-drop-heavy').onclick = () => {
@@ -519,15 +729,20 @@ document.getElementById('btn-drop-heavy').onclick = () => {
 document.getElementById('minimap-wrap').onclick = () => {
   const p = state.player;
   if (p.teleportCooldown <= 0) {
-    p.x = 52.5; p.y = 61.5; p.teleportCooldown = 120;
-    toast('Телепорт домой выполнен!');
+    showConfirm('Вернуться домой?', 'Телепортация к базе — бесплатно.', () => {
+      p.x = 52.5; p.y = 61.5; p.teleportCooldown = 120;
+      toast('Телепорт домой выполнен!');
+      updateHud();
+    });
   } else if (state.coins >= 20) {
-    state.coins -= 20; p.x = 52.5; p.y = 61.5;
-    toast('Мгновенный телепорт домой (-20🪙)');
+    showConfirm('Вернуться домой?', 'Бесплатный телепорт ещё не готов. Цена: 20 монет.', () => {
+      state.coins -= 20; p.x = 52.5; p.y = 61.5;
+      toast('Мгновенный телепорт домой (-20🪙)');
+      updateHud();
+    });
   } else {
-    toast('Телепорт пока недоступен (или 20🪙)');
+    toast(`Бесплатно через ${Math.ceil(p.teleportCooldown)}с (или 20 монет).`);
   }
-  updateHud();
 };
 
 const QUESTS = [
@@ -663,13 +878,24 @@ document.getElementById('quest-tracker').onclick = () => {
 };
 
 // ---------- ОБУЧЕНИЕ НА 2 МИНУТЫ И НАСТРОЙКИ ----------
-const TUTORIAL_STEPS = [
-  { maxT: 120, minT: 95, title: '📘 Шаг 1/5 · Движение', text: 'Используй WASD / стрелки, клик по земле или джойстик. Колесо мыши — зум.' },
-  { maxT: 95, minT: 70, title: '📘 Шаг 2/5 · Добыча ресурсов', text: 'Подойди к дереву, кусту или камню и нажми Пробел (или «Сбор»). Следи за весом рюкзака и энергией!' },
-  { maxT: 70, minT: 45, title: '📘 Шаг 3/5 · Костёр и еда', text: 'Подойди к костру и нажми E, чтобы восстановить HP и энергию. Еда в поясе (1–8) тоже лечит.' },
-  { maxT: 45, minT: 20, title: '📘 Шаг 4/5 · Постройки только через [E]', text: 'Взаимодействовать с Домом, Складом, Верстаком, Плавильней и Менялой можно только вплотную через [E]!' },
-  { maxT: 20, minT: 0, title: '📘 Шаг 5/5 · Ночь и главная цель', text: 'Ночью включай фонарь [F], уклоняйся рывком [Shift]. Цель: улучши Дом до Ур.5 и подай «Радиосигнал»!' },
-];
+function getTutorialSteps() {
+  if (isCoarsePointer()) {
+    return [
+      { maxT: 120, minT: 95, title: '📘 Шаг 1/5 · Движение', text: 'Используй джойстик слева, 🏃 для бега или двойное касание по объекту.' },
+      { maxT: 95, minT: 70, title: '📘 Шаг 2/5 · Добыча ресурсов', text: 'Подойди к дереву, кусту или камню и нажми ✊. Следи за весом рюкзака и энергией!' },
+      { maxT: 70, minT: 45, title: '📘 Шаг 3/5 · Костёр и еда', text: 'Подойди к костру и нажми ✊ для отдыха. Кровать в Доме восстанавливает силы быстрее.' },
+      { maxT: 45, minT: 20, title: '📘 Шаг 4/5 · Постройки', text: 'Взаимодействовать с Домом, Складом, Верстаком, Плавильней и Менялой можно только вплотную через ✊.' },
+      { maxT: 20, minT: 0, title: '📘 Шаг 5/5 · Ночь и цель', text: 'Ночью энергия тает быстрее, а вне базы ходят звери. Цель: улучши Дом до Ур.5 и подай «Радиосигнал»!' },
+    ];
+  }
+  return [
+    { maxT: 120, minT: 95, title: '📘 Шаг 1/5 · Движение', text: `Двигайся: ${primaryKey('up')}/${primaryKey('left')}/${primaryKey('down')}/${primaryKey('right')} или клик по земле. Бег: удерживай ${primaryKey('run')}. Колесо мыши — зум.` },
+    { maxT: 95, minT: 70, title: '📘 Шаг 2/5 · Добыча ресурсов', text: `Подойди к дереву, кусту или камню и нажми ${primaryKey('mine')}. Следи за весом рюкзака и энергией!` },
+    { maxT: 70, minT: 45, title: '📘 Шаг 3/5 · Костёр и еда', text: `Подойди к костру и нажми ${primaryKey('interact')} для отдыха. Кровать в Доме восстанавливает силы быстрее.` },
+    { maxT: 45, minT: 20, title: '📘 Шаг 4/5 · Постройки', text: `Взаимодействовать с Домом, Складом, Верстаком, Плавильней и Менялой можно только вплотную через ${primaryKey('interact')}.` },
+    { maxT: 20, minT: 0, title: '📘 Шаг 5/5 · Ночь и цель', text: `Ночью включай фонарь (${primaryKey('lantern')}) и беги на ${primaryKey('run')}. Цель: улучши Дом до Ур.5 и подай «Радиосигнал»!` },
+  ];
+}
 
 let tutRemaining = state.tutorialDone ? 0 : 120;
 const tutBanner = document.getElementById('tutorial-banner');
@@ -681,32 +907,53 @@ document.getElementById('tut-skip').onclick = () => {
   tutRemaining = 0;
   state.tutorialDone = true;
   tutBanner.style.display = 'none';
-  saveState(state);
+  document.body.classList.remove('tut-active');
+  safeSave();
   toast('Обучение пропущено. Его можно снова включить в настройках ⚙️.');
 };
 
 function updateTutorial(dt) {
   if (tutRemaining <= 0) {
     tutBanner.style.display = 'none';
+    document.body.classList.remove('tut-active');
     return;
   }
   tutRemaining = Math.max(0, tutRemaining - dt);
   tutBanner.style.display = 'block';
+  document.body.classList.add('tut-active');
   if (tutTimer) tutTimer.style.display = 'none';
-  const step = TUTORIAL_STEPS.find(st => tutRemaining <= st.maxT && tutRemaining > st.minT) || TUTORIAL_STEPS[TUTORIAL_STEPS.length - 1];
+  const steps = getTutorialSteps();
+  const step = steps.find(st => tutRemaining <= st.maxT && tutRemaining > st.minT) || steps[steps.length - 1];
   tutTitle.textContent = step.title;
   tutText.textContent = step.text;
   if (tutRemaining <= 0) {
     state.tutorialDone = true;
-    saveState(state);
+    document.body.classList.remove('tut-active');
+    safeSave();
     toast('Обучение завершено! Удачи на острове!');
   }
 }
 
-document.getElementById('btn-settings').onclick = () => {
+function openSettings() {
   activeTab = 'settings';
+  resetInputState();
   overlay.classList.add('open');
   panelTitle.textContent = '⚙️ Настройки игры';
+
+  const kbRows = Object.keys(ACTION_LABELS).map(act => {
+    const p0 = controls[act][0];
+    const p1 = controls[act][1];
+    const l0 = rebindTarget && rebindTarget.action === act && rebindTarget.slot === 0 ? 'Нажмите клавишу…' : formatCode(p0);
+    const l1 = rebindTarget && rebindTarget.action === act && rebindTarget.slot === 1 ? 'Нажмите клавишу…' : formatCode(p1);
+    const c0 = rebindTarget && rebindTarget.action === act && rebindTarget.slot === 0 ? 'kb-btn listening' : 'kb-btn';
+    const c1 = rebindTarget && rebindTarget.action === act && rebindTarget.slot === 1 ? 'kb-btn listening' : 'kb-btn';
+    return `<div class="kb-row">
+      <span>${ACTION_LABELS[act]}</span>
+      <button class="${c0}" data-rebind="${act}" data-slot="0">${l0}</button>
+      <button class="${c1}" data-rebind="${act}" data-slot="1">${l1}</button>
+    </div>`;
+  }).join('');
+
   panelBody.innerHTML = `
     <div class="card" style="margin-bottom:10px;">
       <div class="card-title">🎥 Масштаб камеры</div>
@@ -721,18 +968,26 @@ document.getElementById('btn-settings').onclick = () => {
         <button class="btn ${sfx.enabled ? 'green' : ''}" id="btn-toggle-sfx">${sfx.enabled ? 'Звук: Вкл' : 'Звук: Выкл'}</button>
       </div>
     </div>
+    <div id="controls-section" class="card" style="margin-bottom:10px;">
+      <div class="row" style="justify-content:space-between;">
+        <div class="card-title">⌨️ Управление</div>
+        <button class="btn" id="btn-reset-controls" style="font-size:10px;padding:4px 8px;">Вернуть по умолчанию</button>
+      </div>
+      <div class="card-sub">Escape — отмена, Delete — очистить.</div>
+      <div class="kb-grid">${kbRows}</div>
+    </div>
     <div class="card" style="margin-bottom:10px;">
       <div class="card-title">📘 Обучение</div>
-      <div class="card-sub">Пошаговое обучение основным механикам с таймером на 2 минуты.</div>
+      <div class="card-sub">Пошаговое обучение основным механикам.</div>
       <div class="row">
-        <button class="btn green" id="btn-replay-tut">Запустить обучение (2 мин)</button>
+        <button class="btn green" id="btn-replay-tut">Запустить обучение</button>
       </div>
     </div>
     <div class="card">
       <div class="card-title">🔄 Рестарт игры</div>
-      <div class="card-sub">Полностью сбросить прогресс и начать выживание с чистого листа.</div>
+      <div class="card-sub">Сбросить прогресс (настройки клавиш и звука сохранятся).</div>
       <div class="row">
-        <button class="btn danger" id="btn-restart-game">Начать заново (сбросить сохранение)</button>
+        <button class="btn danger" id="btn-restart-game">Начать заново</button>
       </div>
     </div>
   `;
@@ -745,21 +1000,37 @@ document.getElementById('btn-settings').onclick = () => {
   document.getElementById('btn-toggle-sfx').onclick = () => {
     sfx.setEnabled(!sfx.enabled);
     if (sfx.enabled) sfx.ui();
-    document.getElementById('btn-settings').click();
+    openSettings();
   };
+  const rcBtn = document.getElementById('btn-reset-controls');
+  if (rcBtn) rcBtn.onclick = () => {
+    controls = structuredClone(DEFAULT_CONTROLS);
+    saveControls();
+    rebindTarget = null;
+    toast('Управление сброшено по умолчанию.');
+    openSettings();
+  };
+  panelBody.querySelectorAll('[data-rebind]').forEach(btn => {
+    btn.onclick = () => {
+      rebindTarget = { action: btn.dataset.rebind, slot: parseInt(btn.dataset.slot, 10) };
+      openSettings();
+    };
+  });
   document.getElementById('btn-replay-tut').onclick = () => {
     tutRemaining = 120;
     state.tutorialDone = false;
     openTab('world');
-    toast('Обучение запущено на 2 минуты!');
+    toast('Обучение запущено!');
   };
   document.getElementById('btn-restart-game').onclick = () => {
-    if (confirm('Точно сбросить весь прогресс и начать игру заново?')) {
-      localStorage.removeItem(SAVE_KEY);
+    showConfirm('Начать заново?', 'Весь прогресс будет сброшен. Настройки клавиш и звука сохранятся.', () => {
+      isResetting = true;
+      try { localStorage.removeItem(SAVE_KEY); } catch {}
       location.reload();
-    }
+    });
   };
-};
+}
+document.getElementById('btn-settings').onclick = openSettings;
 
 function openBackpack() {
   activeTab = 'backpack';
@@ -833,13 +1104,6 @@ function openBackpack() {
 }
 
 document.getElementById('bag-text').onclick = openBackpack;
-window.addEventListener('keydown', (e) => {
-  if (!state.started) return;
-  if (e.code === 'KeyI' || e.code === 'KeyB') {
-    if (activeTab === 'backpack' && overlay.classList.contains('open')) openTab('world');
-    else openBackpack();
-  }
-});
 
 // ---------- HUD И ВКЛАДКИ ----------
 function updateHud() {
@@ -929,6 +1193,7 @@ function openTab(tab, force = false) {
     overlay.classList.remove('open');
     return;
   }
+  resetInputState();
   overlay.classList.add('open');
   renderTab();
 }
@@ -1154,11 +1419,16 @@ function renderTab() {
         </div>`
       : `<div class="card" style="margin-bottom:10px;"><div class="card-title">⛵ Лодочник</div><div class="card-sub">Потерянных мешков сейчас нет.</div></div>`;
 
-    panelBody.innerHTML = `${ferryHtml}
+    panelBody.innerHTML = `<div class="row" style="margin-bottom:10px;">
+        <button class="btn gold" id="tab-to-market">Рынок</button>
+        <button class="btn" id="tab-to-orders">Заказы соседей</button>
+      </div>
+      ${ferryHtml}
       <div style="margin:6px 0;"><b>NPC-меняла (обмен без монет)</b></div>
       <div class="grid-cards" style="margin-bottom:12px;">${barterHtml}</div>
       <div style="margin:6px 0;"><b>Моя лавка (4 слота)</b></div>
       <div class="grid-cards">${shopHtml}</div>`;
+    document.getElementById('tab-to-orders').onclick = () => openTab('orders', true);
 
     const fc = document.getElementById('btn-ferry-coins');
     if (fc) fc.onclick = () => {
@@ -1202,14 +1472,19 @@ function renderTab() {
       };
     });
   } else if (activeTab === 'orders') {
-    panelTitle.textContent = '📜 Ежедневные заказы соседей';
-    panelBody.innerHTML = `<div class="grid-cards">${state.orders.map(o => `
+    panelTitle.textContent = '📜 Заказы соседей';
+    panelBody.innerHTML = `<div class="row" style="margin-bottom:10px;">
+        <button class="btn" id="tab-to-market">Рынок</button>
+        <button class="btn gold" id="tab-to-orders">Заказы соседей</button>
+      </div>
+      <div class="grid-cards">${state.orders.map(o => `
       <div class="card">
         <div class="card-title">${o.title}</div>
         <div class="card-sub">Нужно: ${formatCost(o.need)}</div>
         <div class="card-sub">Награда: <b>+${o.rewardCoins}🪙</b></div>
         <button class="btn ${o.done ? '' : 'green'}" data-order="${o.uid}" ${o.done || !canAfford(o.need) ? 'disabled' : ''}>${o.done ? 'Выполнено' : 'Сдать заказ'}</button>
       </div>`).join('')}</div>`;
+    document.getElementById('tab-to-market').onclick = () => openTab('market', true);
     panelBody.querySelectorAll('[data-order]').forEach(btn => {
       btn.onclick = () => {
         const o = state.orders.find(x => x.uid === btn.dataset.order);
@@ -1338,7 +1613,63 @@ function loop(ts) {
   requestAnimationFrame(loop);
 }
 
+function isGamePaused() {
+  return (overlay && overlay.classList.contains('open')) ||
+    (confirmOverlay && confirmOverlay.classList.contains('open')) ||
+    (splash && splash.style.display !== 'none');
+}
+
+function updateBackgroundTimers(dt) {
+  // Очередь крафта FIFO
+  if (state.craftQueue.length > 0) {
+    const job = state.craftQueue[0];
+    job.remaining -= dt;
+    if (job.remaining <= 0) {
+      addToStorage(state, job.out, job.qty);
+      state.stats.crafted += job.qty;
+      toast(`Готово: ${ITEMS[job.out].name} ×${job.qty} (на складе)`);
+      state.craftQueue.shift();
+      if (activeTab === 'craft') renderTab();
+    }
+  }
+  // Автодобыча аванпостов
+  for (const o of OUTPOSTS) {
+    const op = state.outposts[o.id];
+    if (op.level <= 0) continue;
+    op.timer -= dt;
+    if (op.timer <= 0) {
+      op.timer = op.level === 3 ? 30 : op.level === 2 ? 45 : 60;
+      op.buffer = Math.min(30 * op.level, op.buffer + 1);
+    }
+  }
+  // Продажи в моей лавке (комиссия 10%)
+  for (let i = 0; i < state.shopSlots.length; i++) {
+    const s = state.shopSlots[i];
+    if (!s) continue;
+    s.timer -= dt;
+    if (s.timer <= 0) {
+      const net = Math.round(s.price * 0.9);
+      state.coins += net;
+      toast(`Продано в лавке! +${net}🪙 (комиссия 10%)`);
+      state.shopSlots[i] = null;
+      if (activeTab === 'market') renderTab();
+    }
+  }
+  // Грядка
+  if (state.garden.stage === 1) {
+    state.garden.timer -= dt;
+    if (state.garden.timer <= 0) {
+      state.garden.stage = 2;
+      toast('Урожай на грядке созрел!');
+    }
+  }
+}
+
 function update(dt) {
+  // Крафт, аванпосты, лавка и грядка продолжают работать даже в меню
+  updateBackgroundTimers(dt);
+  if (isGamePaused()) return;
+
   updateTutorial(dt);
   if (inspectInfo && inspectInfo.timer > 0) {
     inspectInfo.timer -= dt;
@@ -1388,44 +1719,42 @@ function update(dt) {
   }
 
   // Таймеры
-  if (p.dashCooldown > 0) p.dashCooldown -= dt;
   if (p.mineAnim > 0) p.mineAnim -= dt;
   if (p.invuln > 0) p.invuln -= dt;
   if (p.teleportCooldown > 0) p.teleportCooldown -= dt;
 
-  // Движение игрока
+  // Движение игрока (бег: удержание Shift на ПК или переключатель 🏃 на телефоне)
   const limits = getBackpackLimits(state);
   const weightRatio = getInventoryWeight(state) / limits.maxWeight;
-  const canRun = isRunning && weightRatio <= 1 && p.energy > 1;
-  if (isRunning && !canRun) {
+  const keyRunHeld = (controls.run[0] && keys[controls.run[0]]) || (controls.run[1] && keys[controls.run[1]]);
+  const wantRun = isRunning || keyRunHeld;
+  const canRun = wantRun && weightRatio <= 1 && p.energy > 1;
+  if (isRunning && (weightRatio > 1 || p.energy <= 1)) {
     isRunning = false;
     if (mobRunBtn) mobRunBtn.classList.remove('active');
   }
   const speed = 4.6 * (weightRatio > 1 ? 0.58 : weightRatio >= 0.75 ? 0.8 : 1) * (canRun ? 1.55 : 1);
 
   let vx = 0, vy = 0;
-  if (p.dashTimer > 0) {
-    p.dashTimer -= dt;
-    vx = p.dashDx * 12.5;
-    vy = p.dashDy * 12.5;
-  } else {
-    const kx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joyVec.x;
-    const ky = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0) + joyVec.y;
-    if (Math.hypot(kx, ky) > 0.1) {
+  const isHeld = (act) => (controls[act][0] && keys[controls[act][0]]) || (controls[act][1] && keys[controls[act][1]]);
+  const kx = (isHeld('right') ? 1 : 0) - (isHeld('left') ? 1 : 0) + joyVec.x;
+  const ky = (isHeld('down') ? 1 : 0) - (isHeld('up') ? 1 : 0) + joyVec.y;
+  if (Math.hypot(kx, ky) > 0.1) {
+    moveTarget = null;
+    autoMineTarget = null;
+    autoInteractTarget = null;
+    const len = Math.hypot(kx, ky);
+    vx = (kx / len) * speed;
+    vy = (ky / len) * speed;
+  } else if (moveTarget) {
+    const dx = moveTarget.x - p.x;
+    const dy = moveTarget.y - p.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > 0.25) {
+      vx = (dx / dist) * speed;
+      vy = (dy / dist) * speed;
+    } else {
       moveTarget = null;
-      const len = Math.hypot(kx, ky);
-      vx = (kx / len) * speed;
-      vy = (ky / len) * speed;
-    } else if (moveTarget) {
-      const dx = moveTarget.x - p.x;
-      const dy = moveTarget.y - p.y;
-      const dist = Math.hypot(dx, dy);
-      if (dist > 0.25) {
-        vx = (dx / dist) * speed;
-        vy = (dy / dist) * speed;
-      } else {
-        moveTarget = null;
-      }
     }
   }
 
@@ -1530,53 +1859,6 @@ function update(dt) {
     }
   }
 
-  // Очередь крафта FIFO
-  if (state.craftQueue.length > 0) {
-    const job = state.craftQueue[0];
-    job.remaining -= dt;
-    if (job.remaining <= 0) {
-      addToStorage(state, job.out, job.qty);
-      state.stats.crafted += job.qty;
-      toast(`Готово: ${ITEMS[job.out].name} ×${job.qty} (на складе)`);
-      state.craftQueue.shift();
-      if (activeTab === 'craft') renderTab();
-    }
-  }
-
-  // Автодобыча аванпостов
-  for (const o of OUTPOSTS) {
-    const op = state.outposts[o.id];
-    if (op.level <= 0) continue;
-    op.timer -= dt;
-    if (op.timer <= 0) {
-      op.timer = op.level === 3 ? 30 : op.level === 2 ? 45 : 60;
-      op.buffer = Math.min(30 * op.level, op.buffer + 1);
-    }
-  }
-
-  // Продажи в моей лавке (комиссия 10%)
-  for (let i = 0; i < state.shopSlots.length; i++) {
-    const s = state.shopSlots[i];
-    if (!s) continue;
-    s.timer -= dt;
-    if (s.timer <= 0) {
-      const net = Math.round(s.price * 0.9);
-      state.coins += net;
-      toast(`Продано в лавке! +${net}🪙 (комиссия 10%)`);
-      state.shopSlots[i] = null;
-      if (activeTab === 'market') renderTab();
-    }
-  }
-
-  // Грядка
-  if (state.garden.stage === 1) {
-    state.garden.timer -= dt;
-    if (state.garden.timer <= 0) {
-      state.garden.stage = 2;
-      toast('Урожай на грядке созрел!');
-    }
-  }
-
   // Ночные звери вне безопасной зоны
   const isNight = state.timeOfDay > 0.85 || state.timeOfDay < 0.16;
   if (isNight && enemies.length < 7 && !isInsideSafeZone(p.x, p.y) && Math.random() < dt * 0.25) {
@@ -1673,9 +1955,9 @@ function handlePlayerDefeat() {
   toast('Вы потеряли сознание и очнулись у костра! Лодочник может вернуть мешок.');
 }
 
-window.addEventListener('beforeunload', () => saveState(state));
+window.addEventListener('beforeunload', () => safeSave());
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) saveState(state);
+  if (document.hidden) safeSave();
 });
 
 requestAnimationFrame(loop);

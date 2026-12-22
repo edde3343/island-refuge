@@ -14,7 +14,7 @@
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body {
-  margin: 0; padding: 0; width: 100%; height: 100%;
+  margin: 0; padding: 0; width: 100%; height: 100dvh;
   overflow: hidden;
   background: var(--water);
   font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
@@ -25,7 +25,7 @@ html, body {
 #gameCanvas {
   display: block;
   width: 100vw;
-  height: 100vh;
+  height: 100dvh;
   touch-action: none;
   cursor: pointer;
 }
@@ -293,11 +293,44 @@ html, body {
   color: var(--parchment); font-weight: 800; font-size: 28px;
   display: flex; align-items: center; justify-content: center;
   box-shadow: 0 4px 10px rgba(44, 29, 19, 0.45);
+  touch-action: none;
 }
 .mob-btn.active {
   background: var(--gold); color: var(--ink);
   box-shadow: 0 0 12px rgba(240, 185, 64, 0.85);
 }
+
+/* Окно подтверждения (Да / Отмена) */
+#confirm-overlay {
+  position: fixed; inset: 0; z-index: 95;
+  background: rgba(20, 12, 8, 0.6);
+  display: none; align-items: center; justify-content: center; padding: 16px;
+}
+#confirm-overlay.open { display: flex; }
+#confirm-card {
+  max-width: 340px; width: 100%; padding: 16px; text-align: center;
+}
+#confirm-title { font-size: 16px; font-weight: 800; color: var(--gold); margin-bottom: 6px; }
+#confirm-text { font-size: 13px; color: var(--parchment); line-height: 1.35; }
+
+/* Настройки управления (только если есть мышь/клавиатура) */
+#controls-section { display: none; }
+@media (any-pointer: fine) {
+  #controls-section { display: block; }
+}
+.kb-grid {
+  display: flex; flex-direction: column; gap: 5px; margin-top: 6px;
+}
+.kb-row {
+  display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; align-items: center;
+  font-size: 11px; font-weight: 700;
+}
+.kb-btn {
+  padding: 4px 6px; border-radius: 6px; border: 1.5px solid var(--ink);
+  background: var(--parchment); color: var(--ink); font-size: 11px; font-weight: 700;
+  cursor: pointer; text-align: center;
+}
+.kb-btn.listening { background: var(--gold); }
 
 #btn-settings {
   width: 38px; height: 38px; border-radius: 50%;
@@ -308,7 +341,7 @@ html, body {
 
 /* Баннер 2-минутного обучения */
 #tutorial-banner {
-  position: fixed; top: 12px; left: 50%; transform: translateX(-50%);
+  position: fixed; top: calc(12px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
   z-index: 22; padding: 7px 12px; max-width: min(440px, 92vw);
   font-size: 12px; line-height: 1.3;
   border-color: var(--gold);
@@ -325,7 +358,7 @@ html, body {
 
 /* Трекер цели и обучения */
 #quest-tracker {
-  position: fixed; top: 100px; right: 12px; z-index: 20;
+  position: fixed; top: calc(100px + env(safe-area-inset-top)); right: calc(12px + env(safe-area-inset-right)); z-index: 20;
   padding: 8px 11px; max-width: 210px;
   cursor: pointer; font-size: 11px; line-height: 1.3;
   transition: transform 0.15s ease;
@@ -337,31 +370,51 @@ html, body {
 
 @media (max-width: 760px), (pointer: coarse) {
   #mobile-controls { display: block; }
-  .hotbar-slot { width: 38px; height: 38px; font-size: 17px; }
-  #hud-left { top: 8px; left: 8px; padding: 5px 8px 5px 5px; gap: 7px; max-width: calc(100vw - 84px); }
+  .hotbar-slot { width: min(38px, calc((100vw - 44px) / 8)); height: min(38px, calc((100vw - 44px) / 8)); font-size: 16px; }
+  #hud-bottom { bottom: calc(10px + env(safe-area-inset-bottom)); }
+  #hud-left { top: calc(8px + env(safe-area-inset-top)); left: calc(8px + env(safe-area-inset-left)); padding: 5px 8px 5px 5px; gap: 7px; max-width: calc(100vw - 84px - env(safe-area-inset-left) - env(safe-area-inset-right)); }
   #portrait-frame { width: 42px; height: 42px; border-width: 2px; }
-  .hud-bars { min-width: 120px; gap: 4px; }
+  .hud-bars { min-width: 116px; gap: 4px; }
   .bar-wrap { height: 13px; }
   .hud-meta { font-size: 10px; gap: 4px; }
   .badge { padding: 1px 4px; }
-  #hud-right { top: 8px; right: 8px; flex-direction: column; align-items: flex-end; gap: 6px; }
+  #hud-right { top: calc(8px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right)); flex-direction: column; align-items: flex-end; gap: 6px; }
   #minimap-wrap { width: 58px; height: 58px; order: -1; }
   .hud-stats {
-    position: fixed; top: 76px; left: 8px;
+    position: fixed; top: calc(76px + env(safe-area-inset-top)); left: calc(8px + env(safe-area-inset-left));
     padding: 4px 10px; font-size: 11px; gap: 8px;
   }
   #quest-tracker {
-    top: 106px; left: 8px; right: auto;
+    top: calc(106px + env(safe-area-inset-top)); left: calc(8px + env(safe-area-inset-left)); right: auto;
     padding: 5px 9px; max-width: 185px; font-size: 10px;
   }
   #quest-title { font-size: 11px; }
   #quest-progress { font-size: 10px; }
-  #btn-drop-heavy { top: 170px; left: 8px; right: auto; }
+  #btn-drop-heavy { top: calc(170px + env(safe-area-inset-top)); left: calc(8px + env(safe-area-inset-left)); right: auto; }
   #hotbar { gap: 4px; padding: 4px 6px; }
-  #tabs { gap: 3px; }
-  .tab-btn { padding: 5px 8px; font-size: 10px; }
-  #joystick-base { bottom: 96px; left: 14px; width: 88px; height: 88px; }
-  #joystick-knob { top: 24px; left: 24px; width: 40px; height: 40px; }
-  #mobile-actions { bottom: 96px; right: 14px; display: flex; gap: 10px; }
+  #joystick-zone { bottom: calc(72px + env(safe-area-inset-bottom)); left: env(safe-area-inset-left); width: 46vw; height: 40dvh; }
+  #mobile-actions { bottom: calc(96px + env(safe-area-inset-bottom)); right: calc(14px + env(safe-area-inset-right)); display: flex; gap: 10px; }
   .mob-btn { width: 60px; height: 60px; font-size: 26px; }
+}
+
+@media (max-width: 760px) and (orientation: portrait), (pointer: coarse) and (orientation: portrait) {
+  body.tut-active #quest-tracker { display: none; }
+  #tutorial-banner {
+    top: calc(106px + env(safe-area-inset-top));
+    left: calc(8px + env(safe-area-inset-left));
+    right: calc(8px + env(safe-area-inset-right));
+    transform: none;
+    max-width: none;
+    font-size: 11px;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  #joystick-zone {
+    top: calc(172px + env(safe-area-inset-top));
+    bottom: calc(64px + env(safe-area-inset-bottom));
+    height: auto;
+  }
+  #mobile-actions { bottom: calc(68px + env(safe-area-inset-bottom)); }
+  #toasts { bottom: calc(138px + env(safe-area-inset-bottom)); }
 }
