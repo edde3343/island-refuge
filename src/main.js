@@ -130,7 +130,6 @@ function canAfford(costObj) {
 function performMineOrAttack() {
   const p = state.player;
   if (p.mineAnim > 0) return;
-  p.mineAnim = 0.28;
 
   // Сначала проверяем врагов рядом
   let bestEnemy = null;
@@ -144,6 +143,7 @@ function performMineOrAttack() {
       toast('Мало энергии для удара (нужно 8)! Отдохни у костра или на кровати.');
       return;
     }
+    p.mineAnim = 0.28;
     p.facing = bestEnemy.x >= p.x ? 1 : -1;
     p.energy = Math.max(0, p.energy - 8);
     sfx.hit();
@@ -199,6 +199,7 @@ function performMineOrAttack() {
     return;
   }
 
+  p.mineAnim = 0.28;
   p.facing = bestNode.x >= p.x ? 1 : -1;
   p.energy = Math.max(0, p.energy - 10);
   bestNode.hp -= 1 + Math.max(0, toolTier - 1);
