@@ -43,6 +43,11 @@ export class Renderer {
     this.campfireReady = false;
     this.campfireImg.onload = () => { this.campfireReady = true; };
 
+    this.barnImg = new Image();
+    this.barnImg.src = './assets/barn.png';
+    this.barnReady = false;
+    this.barnImg.onload = () => { this.barnReady = true; };
+
     this.lightCanvas = document.createElement('canvas');
     this.lightCtx = this.lightCanvas.getContext('2d');
 
@@ -383,7 +388,14 @@ export class Renderer {
       // Табличка уровня
       this.drawLabel(ctx, `Дом Ур.${lvl} [E]`, x, y - 110 * sz, z);
     } else if (st.type === 'barn') {
-      this.drawShadow(ctx, x, y + 6 * z, 42 * z, 14 * z);
+      this.drawShadow(ctx, x, y + 6 * z, 48 * z, 16 * z);
+      if (this.barnReady) {
+        const h = 112 * z;
+        const w = h * (this.barnImg.width / this.barnImg.height);
+        ctx.drawImage(this.barnImg, x - w * 0.5, y - h + 20 * z, w, h);
+        this.drawLabel(ctx, 'Склад [E]', x, y - h + 14 * z, z);
+        return;
+      }
       ctx.fillStyle = '#7a4b2a';
       ctx.strokeStyle = '#2c1d13';
       ctx.lineWidth = 2;
