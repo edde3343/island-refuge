@@ -207,7 +207,7 @@ function performMineOrAttack() {
   spawnSparks(bestNode.x, bestNode.y - 0.3, bestNode.type === 'tree' ? '#b88b5a' : '#ffd266', 8);
 
   if (bestNode.hp <= 0) {
-    bestNode.respawnTimer = 90;
+    bestNode.respawnTimer = 75 + Math.random() * 45;
     bestNode.hp = bestNode.maxHp;
     state.stats.mined++;
     for (const [itemId, qty] of Object.entries(bestNode.drop)) {
@@ -1455,10 +1455,35 @@ function update(dt) {
   cam.x += (p.x - cam.x) * Math.min(1, dt * 8);
   cam.y += (p.y - cam.y) * Math.min(1, dt * 8);
 
-  // Респавн нод
+  // Респавн нод в случайном месте своего биома
   for (const n of world.nodes) {
     if (n.hitTimer > 0) n.hitTimer -= dt;
-    if (n.respawnTimer > 0) n.respawnTimer -= dt;
+    if (n.respawnTimer > 0) {
+      n.respawnTimer -= dt;
+      if (n.respawnTimer <= 0) {
+        n.respawnTimer = 0;
+        const oldTx = Math.max(0, Math.min(MAP_SIZE - 1, Math.floor(n.x)));
+        const oldTy = Math.max(0, Math.min(MAP_SIZE - 1, Math.floor(n.y)));
+        const targetBiome = world.biomes[oldTy * MAP_SIZE + oldTx];
+        for (let attempt = 0; attempt < 40; attempt++) {
+          const rx = 6 + Math.floor(Math.random() * (MAP_SIZE - 12));
+          const ry = 6 + Math.floor(Math.random() * (MAP_SIZE - 12));
+          const idx = ry * MAP_SIZE + rx;
+          const tile = world.tiles[idx];
+          if (tile === 'water' || tile === 'path') continue;
+          if (world.biomes[idx] !== targetBiome) continue;
+          const nx = rx + 0.5;
+          const ny = ry + 0.5;
+          if (Math.hypot(nx - p.x, ny - p.y) < 3.0) continue;
+          if (world.structures.some(st => Math.hypot(st.x - nx, st.y - ny) < 3.8)) continue;
+          if (OUTPOSTS.some(o => Math.hypot(o.x - nx, o.y - ny) < 3.5)) continue;
+          if (world.nodes.some(other => other !== n && other.respawnTimer <= 0 && Math.hypot(other.x - nx, other.y - ny) < 1.8)) continue;
+          n.x = nx;
+          n.y = ny;
+          break;
+        }
+      }
+    }
   }
 
   // Очередь крафта FIFO
