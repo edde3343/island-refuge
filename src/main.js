@@ -881,19 +881,13 @@ function checkQuests() {
   if (!qt || !qd || !qp) return;
   if (state.questStep >= QUESTS.length) {
     qt.textContent = '🎉 Остров освоен!';
-    qd.textContent = 'Свободная игра';
-    qp.innerHTML = 'Все цели выполнены';
+    qd.textContent = '';
+    qp.innerHTML = '';
   } else {
     const q = QUESTS[state.questStep];
     qt.textContent = `🎯 ${q.title}`;
-    qd.textContent = typeof q.desc === 'function' ? q.desc() : q.desc;
-    const mats = getQuestMaterials(q);
-    const matHtml = mats.length
-      ? `<div class="quest-mats">${mats.map(m =>
-          `<span class="quest-mat-pill ${m.left === 0 ? 'ok' : ''}">${m.icon} ${m.have}/${m.need}${m.left > 0 ? ` (−${m.left})` : ''}</span>`
-        ).join('')}</div>`
-      : '';
-    qp.innerHTML = `${q.progress()} · Награда: ${q.rewardText}${matHtml}`;
+    qd.textContent = '';
+    qp.innerHTML = '';
   }
 }
 

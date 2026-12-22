@@ -369,14 +369,13 @@ html, body {
 /* Трекер цели и обучения */
 #quest-tracker {
   position: fixed; top: calc(100px + env(safe-area-inset-top)); right: calc(12px + env(safe-area-inset-right)); z-index: 20;
-  padding: 8px 11px; max-width: 210px;
-  cursor: pointer; font-size: 11px; line-height: 1.3;
+  padding: 6px 10px; max-width: 220px;
+  cursor: pointer; font-size: 11px; line-height: 1.25;
   transition: transform 0.15s ease;
 }
 #quest-tracker:hover { transform: scale(1.03); }
-#quest-title { font-weight: 800; color: var(--gold); margin-bottom: 2px; font-size: 12px; }
-#quest-desc { color: var(--parchment); font-weight: 600; }
-#quest-progress { margin-top: 3px; font-weight: 800; color: #ffe58f; font-size: 11px; }
+#quest-title { font-weight: 800; color: var(--gold); margin-bottom: 0; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#quest-desc, #quest-progress { display: none; }
 .quest-mats { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .quest-mat-pill {
   background: rgba(44, 29, 19, 0.55); border: 1px solid rgba(246, 235, 212, 0.35);
