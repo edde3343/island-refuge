@@ -66,12 +66,19 @@ resize();
 
 // UI Helpers
 const toastBox = document.getElementById('toasts');
+let toastTimer = null;
 function toast(msg) {
+  if (!toastBox) return;
+  if (toastTimer) clearTimeout(toastTimer);
+  toastBox.innerHTML = '';
   const el = document.createElement('div');
   el.className = 'toast';
   el.textContent = msg;
   toastBox.appendChild(el);
-  setTimeout(() => el.remove(), 2600);
+  toastTimer = setTimeout(() => {
+    toastBox.innerHTML = '';
+    toastTimer = null;
+  }, 1900);
 }
 
 function addPopup(x, y, text, color = '#f6ebd4') {
