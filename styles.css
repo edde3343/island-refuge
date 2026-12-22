@@ -242,8 +242,24 @@ html, body {
 @media (max-width: 760px), (pointer: coarse) {
   #mobile-controls { display: block; }
   .hotbar-slot { width: 38px; height: 38px; font-size: 17px; }
-  #hud-left { top: 6px; left: 6px; }
-  #hud-right { top: 6px; right: 6px; }
-  .hud-stats { padding: 6px 8px; font-size: 11px; }
-  #minimap-wrap { width: 60px; height: 60px; }
+  #hud-left { top: 8px; left: 8px; padding: 5px 8px 5px 5px; gap: 7px; max-width: calc(100vw - 84px); }
+  #portrait-frame { width: 42px; height: 42px; border-width: 2px; }
+  .hud-bars { min-width: 120px; gap: 4px; }
+  .bar-wrap { height: 13px; }
+  .hud-meta { font-size: 10px; gap: 4px; }
+  .badge { padding: 1px 4px; }
+  #hud-right { top: 8px; right: 8px; flex-direction: column; align-items: flex-end; gap: 6px; }
+  #minimap-wrap { width: 58px; height: 58px; order: -1; }
+  .hud-stats {
+    position: fixed; top: 76px; left: 8px;
+    padding: 4px 10px; font-size: 11px; gap: 8px;
+  }
+  #btn-drop-heavy { top: 108px; left: 8px; right: auto; }
+  #hotbar { gap: 4px; padding: 4px 6px; }
+  #tabs { gap: 3px; }
+  .tab-btn { padding: 5px 8px; font-size: 10px; }
+  #joystick-base { bottom: 160px; left: 14px; width: 88px; height: 88px; }
+  #joystick-knob { top: 24px; left: 24px; width: 40px; height: 40px; }
+  #mobile-actions { bottom: 160px; right: 12px; grid-template-columns: repeat(2, 50px); gap: 7px; }
+  .mob-btn { width: 50px; height: 50px; font-size: 10px; }
 }
