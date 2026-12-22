@@ -212,21 +212,21 @@ export const BARTER_OFFERS = [
 ];
 
 export const ORDER_TEMPLATES = [
-  { id: 'o1', title: 'Дрова для печи соседа', need: { wood: 10 }, rewardCoins: 38 },
-  { id: 'o2', title: 'Свежий улов', need: { fish: 4 }, rewardCoins: 45 },
-  { id: 'o3', title: 'Корзина лесных ягод', need: { berries: 8 }, rewardCoins: 42 },
-  { id: 'o4', title: 'Строительный камень', need: { stone: 8 }, rewardCoins: 48 },
-  { id: 'o5', title: 'Медные заготовки', need: { copper_ingot: 2 }, rewardCoins: 68 },
-  { id: 'o6', title: 'Крепкие верёвки', need: { rope: 4 }, rewardCoins: 52 },
+  { id: 'o1', title: 'Дрова для печи соседа', need: { wood: 14 }, rewardCoins: 16 },
+  { id: 'o2', title: 'Свежий улов', need: { fish: 6 }, rewardCoins: 22 },
+  { id: 'o3', title: 'Корзина лесных ягод', need: { berries: 12 }, rewardCoins: 18 },
+  { id: 'o4', title: 'Строительный камень', need: { stone: 12 }, rewardCoins: 20 },
+  { id: 'o5', title: 'Медные заготовки', need: { copper_ingot: 3 }, rewardCoins: 34 },
+  { id: 'o6', title: 'Крепкие верёвки', need: { rope: 6 }, rewardCoins: 24 },
 ];
 
 export const FURNITURE_ITEMS = [
-  { id: 'bed', name: 'Кровать', icon: '🛏️', cost: 25, w: 2, h: 1 },
-  { id: 'rug', name: 'Тёплый ковёр', icon: '🟫', cost: 20, w: 2, h: 2 },
-  { id: 'table', name: 'Дубовый стол', icon: '🪑', cost: 30, w: 2, h: 1 },
-  { id: 'lamp', name: 'Напольный фонарь', icon: '🪔', cost: 22, w: 1, h: 1 },
-  { id: 'plant', name: 'Цветок в горшке', icon: '🪴', cost: 18, w: 1, h: 1 },
-  { id: 'shelf', name: 'Книжная полка', icon: '📚', cost: 35, w: 2, h: 1 },
+  { id: 'bed', name: 'Кровать', icon: '🛏️', cost: 50, w: 2, h: 1 },
+  { id: 'rug', name: 'Тёплый ковёр', icon: '🟫', cost: 40, w: 2, h: 2 },
+  { id: 'table', name: 'Дубовый стол', icon: '🪑', cost: 65, w: 2, h: 1 },
+  { id: 'lamp', name: 'Напольный фонарь', icon: '🪔', cost: 45, w: 1, h: 1 },
+  { id: 'plant', name: 'Цветок в горшке', icon: '🪴', cost: 40, w: 1, h: 1 },
+  { id: 'shelf', name: 'Книжная полка', icon: '📚', cost: 85, w: 2, h: 1 },
 ];
 
 export const FINAL_REQUIREMENT = {

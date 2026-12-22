@@ -11,7 +11,7 @@ export function createInitialState() {
     lastSavedAt: Date.now(),
     day: 1,
     timeOfDay: 0.28, // 0..1 (0.25 рассвет, 0.5 день, 0.78 закат, 0.9+ ночь)
-    coins: 20,
+    coins: 10,
     player: {
       x: 52.5,
       y: 61.5,

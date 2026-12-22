@@ -738,14 +738,14 @@ document.getElementById('minimap-wrap').onclick = () => {
       toast('Телепорт домой выполнен!');
       updateHud();
     });
-  } else if (state.coins >= 20) {
-    showConfirm('Вернуться домой?', 'Бесплатный телепорт ещё не готов. Цена: 20 монет.', () => {
-      state.coins -= 20; p.x = 52.5; p.y = 61.5;
-      toast('Мгновенный телепорт домой (-20🪙)');
+  } else if (state.coins >= 35) {
+    showConfirm('Вернуться домой?', 'Бесплатный телепорт ещё не готов. Цена: 35 монет.', () => {
+      state.coins -= 35; p.x = 52.5; p.y = 61.5;
+      toast('Мгновенный телепорт домой (-35🪙)');
       updateHud();
     });
   } else {
-    toast(`Бесплатно через ${Math.ceil(p.teleportCooldown)}с (или 20 монет).`);
+    toast(`Бесплатно через ${Math.ceil(p.teleportCooldown)}с (или 35 монет).`);
   }
 };
 
@@ -1474,7 +1474,7 @@ function renderTab() {
       ? `<div class="card" style="margin-bottom:10px;background:#f0d9d4;">
           <div class="card-title">⛵ Лодочник: Потерянный мешок найден!</div>
           <div class="row">
-            <button class="btn gold" id="btn-ferry-coins" ${state.coins >= 30 ? '' : 'disabled'}>Доставить за 30🪙</button>
+            <button class="btn gold" id="btn-ferry-coins" ${state.coins >= 45 ? '' : 'disabled'}>Доставить за 45🪙</button>
             <button class="btn green" id="btn-ferry-barter" ${canAfford({ fish: 1, tea: 1 }) ? '' : 'disabled'}>Бартер (Рыба + Чай)</button>
           </div>
         </div>`
@@ -1493,7 +1493,7 @@ function renderTab() {
 
     const fc = document.getElementById('btn-ferry-coins');
     if (fc) fc.onclick = () => {
-      state.coins -= 30;
+      state.coins -= 45;
       for (const [id, q] of Object.entries(state.lostBag.items)) addToStorage(state, id, q);
       state.lostBag = null;
       toast('Лодочник доставил вещи на склад!');
@@ -1525,7 +1525,7 @@ function renderTab() {
         if (!candidate) { toast('Нет ресурсов в рюкзаке для продажи!'); return; }
         const it = ITEMS[candidate.id];
         const qty = Math.min(candidate.qty, 3);
-        const price = Math.round(it.value * qty * 1.5); // ниже потолка 1.65×
+        const price = Math.max(1, Math.round(it.value * qty * 1.05));
         removeFromInventory(state, candidate.id, qty);
         state.shopSlots[idx] = { itemId: candidate.id, qty, price, timer: 12 };
         toast(`Выставлено: ${it.name} ×${qty} за ${price}🪙`);
