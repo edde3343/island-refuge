@@ -319,9 +319,7 @@ export class Renderer {
     // Подпись объекта при наведении, нажатии или подходе (держится 2 сек)
     const labelTarget = (inspectInfo && inspectInfo.obj && inspectInfo.timer > 0)
       ? { obj: inspectInfo.obj, text: inspectInfo.label, alpha: Math.min(1, inspectInfo.timer * 1.5) }
-      : (nearObj && nearObj.name && !nearObj.interact)
-        ? { obj: nearObj, text: nearObj.name, alpha: 1 }
-        : null;
+      : null;
     if (labelTarget && labelTarget.text) {
       const s = this.worldToScreen(labelTarget.obj.x, labelTarget.obj.y, cam);
       ctx.globalAlpha = Math.max(0, labelTarget.alpha);
@@ -802,13 +800,8 @@ export class Renderer {
   }
 
   drawLabel(ctx, text, x, y, z) {
-    ctx.font = `600 ${Math.max(10, Math.round(11 * z))}px system-ui, sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = 'rgba(44,29,19,0.85)';
-    ctx.strokeText(text, x, y);
-    ctx.fillStyle = '#f6ebd4';
-    ctx.fillText(text, x, y);
+    // Постоянные надписи отключены — показываются только на 2 сек при наведении/нажатии/подходе
+    return;
   }
 
   drawLighting(ctx, state, cam) {

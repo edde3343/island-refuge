@@ -9,7 +9,7 @@ import {
   canAddToInventory, addToInventory, removeFromInventory, consumeFromTotal,
   addToStorage, dropHeaviestStack, pickDailyOrders,
 } from './state.js';
-import { Renderer } from './renderer.js?v=19';
+import { Renderer } from './renderer.js?v=20';
 import { sfx } from './audio.js';
 
 const canvas = document.getElementById('gameCanvas');
@@ -320,7 +320,7 @@ function performInteract() {
       toast('Урожай собран! +3 Ягоды, +1 Трава');
       updateHud();
     } else {
-      toast(`Грядка растёт... (${Math.ceil(state.garden.timer)}с)`);
+      toast('Грядка ещё растёт...');
     }
   } else if (near.interact === 'pier') {
     fishAtPier();
@@ -496,7 +496,7 @@ document.getElementById('minimap-wrap').onclick = () => {
     state.coins -= 20; p.x = 52.5; p.y = 61.5;
     toast('Мгновенный телепорт домой (-20🪙)');
   } else {
-    toast(`Перезарядка телепорта: ${Math.ceil(p.teleportCooldown)}с (или 20🪙)`);
+    toast('Телепорт пока недоступен (или 20🪙)');
   }
   updateHud();
 };
@@ -663,9 +663,7 @@ function updateTutorial(dt) {
   }
   tutRemaining = Math.max(0, tutRemaining - dt);
   tutBanner.style.display = 'block';
-  const m = Math.floor(tutRemaining / 60);
-  const s = Math.floor(tutRemaining % 60).toString().padStart(2, '0');
-  tutTimer.textContent = `${m}:${s}`;
+  if (tutTimer) tutTimer.style.display = 'none';
   const step = TUTORIAL_STEPS.find(st => tutRemaining <= st.maxT && tutRemaining > st.minT) || TUTORIAL_STEPS[TUTORIAL_STEPS.length - 1];
   tutTitle.textContent = step.title;
   tutText.textContent = step.text;
@@ -1062,7 +1060,7 @@ function renderTab() {
     }).join('');
     const qHtml = state.craftQueue.map((j, i) => {
       const it = ITEMS[j.out];
-      return `<span class="badge">${i === 0 ? '▶ ' : ''}${it.icon} ${it.name} (${Math.ceil(j.remaining)}с)</span>`;
+      return `<span class="badge">${i === 0 ? '▶ ' : ''}${it.icon} ${it.name}</span>`;
     }).join(' ') || '<span class="card-sub">Очередь пуста</span>';
 
     const recs = RECIPES.filter(r => r.station === activeStation).map(r => {
@@ -1114,7 +1112,7 @@ function renderTab() {
       }
       const it = ITEMS[slot.itemId];
       return `<div class="card"><div class="card-title">${it.icon} ${it.name} ×${slot.qty}</div>
-        <div class="card-sub">Цена: ${slot.price}🪙 · Продастся через ${Math.ceil(slot.timer)}с</div></div>`;
+        <div class="card-sub">Цена: ${slot.price}🪙 · В продаже</div></div>`;
     }).join('');
 
     const ferryHtml = state.lostBag
@@ -1318,6 +1316,38 @@ function update(dt) {
     if (inspectInfo.timer <= 0) inspectInfo = null;
   }
   const p = state.player;
+  // Появление названия на 2 сек при подходе (повторно — только если отошёл на 15+ сек)
+  if (!window._approachState) window._approachState = new Map();
+  const apMap = window._approachState;
+  const nowMs = Date.now();
+  const checkApproach = (key, obj, label, color, dist) => {
+    const inR = Math.hypot(obj.x - p.x, obj.y - p.y) <= dist;
+    const prev = apMap.get(key) || { inRange: false, lastLeftAt: 0 };
+    if (inR && !prev.inRange) {
+      if (nowMs - prev.lastLeftAt >= 15000) {
+        inspectInfo = { obj, label, color, timer: 2.0 };
+      }
+      apMap.set(key, { inRange: true, lastLeftAt: prev.lastLeftAt });
+    } else if (!inR && prev.inRange) {
+      apMap.set(key, { inRange: false, lastLeftAt: nowMs });
+    }
+  };
+  for (const st of world.structures) {
+    checkApproach(`st_${st.id}`, st, st.name, '#ffe07d', 2.8);
+  }
+  for (const o of OUTPOSTS) {
+    checkApproach(`op_${o.id}`, o, o.name, '#ffe07d', 2.8);
+  }
+  for (const n of world.nodes) {
+    if (n.respawnTimer > 0) continue;
+    checkApproach(n.id, n, n.name || n.type, '#9ef0ff', 2.3);
+  }
+  for (const c of state.droppedCrates) {
+    checkApproach(c.id, c, 'Ящик с вещами', '#ffe07d', 2.2);
+  }
+  if (state.lostBag) {
+    checkApproach('lost_bag', state.lostBag, 'Потерянный мешок', '#ff8a6b', 2.2);
+  }
   // Время суток (полный цикл ~3.5 минуты)
   state.timeOfDay += dt / 210;
   if (state.timeOfDay >= 1) {
