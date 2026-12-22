@@ -84,6 +84,8 @@ html, body {
   padding: 8px 12px; font-size: 13px; font-weight: 700;
 }
 .hud-stats .overload { color: #ff8066; }
+#bag-text { cursor: pointer; text-decoration: underline dotted rgba(246,235,212,0.45); }
+#bag-text:hover { color: var(--gold); }
 #minimap-wrap {
   width: 78px; height: 78px; border-radius: 50%;
   border: 3px solid var(--ink);

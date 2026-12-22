@@ -642,6 +642,84 @@ document.getElementById('btn-settings').onclick = () => {
   };
 };
 
+function openBackpack() {
+  activeTab = 'backpack';
+  overlay.classList.add('open');
+  const limits = getBackpackLimits(state);
+  const wKg = (getInventoryWeight(state) / 1000).toFixed(2);
+  const maxKg = (limits.maxWeight / 1000).toFixed(0);
+  const slots = getInventorySlotsUsed(state);
+  panelTitle.textContent = `🎒 Рюкзак (${slots}/${limits.maxSlots} слотов · ${wKg}/${maxKg} кг)`;
+
+  const cards = state.inventory.map(s => {
+    const it = ITEMS[s.id];
+    if (!it) return '';
+    const stackKg = ((it.weight * s.qty) / 1000).toFixed(2);
+    const useBtn = it.cat === 'food'
+      ? `<button class="btn green" data-bp-use="${s.id}">Съесть (+${it.heal || 0} HP / +${it.energy || 0} ⚡)</button>`
+      : s.id === 'lantern'
+        ? `<button class="btn gold" data-bp-use="${s.id}">${state.player.lanternOn ? 'Выключить фонарь' : 'Включить фонарь'}</button>`
+        : '';
+    const dropBtn = (it.cat !== 'tool' && it.cat !== 'armor')
+      ? `<button class="btn danger" data-bp-drop="${s.id}">Выбросить</button>`
+      : '';
+    return `<div class="card">
+      <div class="card-title">${it.icon} ${it.name} ×${s.qty}</div>
+      <div class="card-sub">Вес: ${stackKg} кг</div>
+      <div class="row">${useBtn}${dropBtn}</div>
+    </div>`;
+  }).join('') || '<div class="card-sub">Рюкзак пуст</div>';
+
+  panelBody.innerHTML = `<div class="grid-cards">${cards}</div>`;
+
+  panelBody.querySelectorAll('[data-bp-use]').forEach(btn => {
+    btn.onclick = () => {
+      const id = btn.dataset.bpUse;
+      const it = ITEMS[id];
+      if (!it) return;
+      if (it.cat === 'food' && countInInventory(state, id) > 0) {
+        removeFromInventory(state, id, 1);
+        state.player.hp = Math.min(state.player.maxHp, state.player.hp + (it.heal || 0));
+        state.player.energy = Math.min(state.player.maxEnergy, state.player.energy + (it.energy || 0));
+        toast(`Съедено: ${it.name}`);
+      } else if (id === 'lantern') {
+        state.player.lanternOn = !state.player.lanternOn;
+        toast(state.player.lanternOn ? 'Фонарь включён' : 'Фонарь выключен');
+      }
+      updateHud();
+      openBackpack();
+    };
+  });
+
+  panelBody.querySelectorAll('[data-bp-drop]').forEach(btn => {
+    btn.onclick = () => {
+      const id = btn.dataset.bpDrop;
+      const qty = countInInventory(state, id);
+      if (qty > 0) {
+        removeFromInventory(state, id, qty);
+        state.droppedCrates.push({
+          id: `crate_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          x: state.player.x + state.player.facing * 0.9,
+          y: state.player.y + 0.3,
+          items: { [id]: qty },
+        });
+        toast(`Выброшено в ящик: ${ITEMS[id].name} ×${qty}`);
+      }
+      updateHud();
+      openBackpack();
+    };
+  });
+}
+
+document.getElementById('bag-text').onclick = openBackpack;
+window.addEventListener('keydown', (e) => {
+  if (!state.started) return;
+  if (e.code === 'KeyI' || e.code === 'KeyB') {
+    if (activeTab === 'backpack' && overlay.classList.contains('open')) openTab('world');
+    else openBackpack();
+  }
+});
+
 // ---------- HUD И ВКЛАДКИ ----------
 function updateHud() {
   checkQuests();
