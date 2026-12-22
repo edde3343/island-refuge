@@ -161,7 +161,7 @@ export class Renderer {
     };
   }
 
-  render(state, cam, enemies, particles, popups, dt) {
+  render(state, cam, enemies, particles, popups, dt, inspectInfo = null) {
     this.time += dt;
     const ctx = this.ctx;
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
@@ -283,6 +283,15 @@ export class Renderer {
       ctx.ellipse(s.x, s.y + 3 * cam.zoom, 30 * cam.zoom * pulse, 13 * cam.zoom * pulse, 0, 0, Math.PI * 2);
       ctx.stroke();
     }
+    if (inspectInfo && inspectInfo.obj && inspectInfo.timer > 0 && inspectInfo.obj !== nearObj) {
+      const s = this.worldToScreen(inspectInfo.obj.x, inspectInfo.obj.y, cam);
+      const pulse = 1 + Math.sin(this.time * 8) * 0.07;
+      ctx.strokeStyle = inspectInfo.color || '#ffe07d';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.ellipse(s.x, s.y + 3 * cam.zoom, 30 * cam.zoom * pulse, 13 * cam.zoom * pulse, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
 
     // Отрисовка Y-отсортированных объектов
     for (const item of drawList) {
@@ -306,6 +315,36 @@ export class Renderer {
       ctx.fill();
     }
     ctx.globalAlpha = 1;
+
+    // Подпись объекта при наведении, нажатии или подходе (держится 2 сек)
+    const labelTarget = (inspectInfo && inspectInfo.obj && inspectInfo.timer > 0)
+      ? { obj: inspectInfo.obj, text: inspectInfo.label, alpha: Math.min(1, inspectInfo.timer * 1.5) }
+      : (nearObj && nearObj.name && !nearObj.interact)
+        ? { obj: nearObj, text: nearObj.name, alpha: 1 }
+        : null;
+    if (labelTarget && labelTarget.text) {
+      const s = this.worldToScreen(labelTarget.obj.x, labelTarget.obj.y, cam);
+      ctx.globalAlpha = Math.max(0, labelTarget.alpha);
+      const ly = s.y - (labelTarget.obj.type === 'tree' ? 92 : 62) * cam.zoom;
+      ctx.font = `700 ${Math.max(11, Math.round(12 * cam.zoom))}px system-ui, sans-serif`;
+      const tw = ctx.measureText(labelTarget.text).width;
+      const padX = 8;
+      const boxW = tw + padX * 2;
+      const boxH = Math.max(20, Math.round(22 * cam.zoom));
+      ctx.fillStyle = 'rgba(44, 29, 19, 0.88)';
+      ctx.strokeStyle = '#f0b940';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(s.x - boxW * 0.5, ly - boxH * 0.5, boxW, boxH, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#f6ebd4';
+      ctx.fillText(labelTarget.text, s.x, ly + 0.5);
+      ctx.textBaseline = 'alphabetic';
+      ctx.globalAlpha = 1;
+    }
 
     // Освещение (цикл дня и ночи + lightmap вырезы)
     this.drawLighting(ctx, state, cam);

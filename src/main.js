@@ -9,7 +9,7 @@ import {
   canAddToInventory, addToInventory, removeFromInventory, consumeFromTotal,
   addToStorage, dropHeaviestStack, pickDailyOrders,
 } from './state.js';
-import { Renderer } from './renderer.js?v=17';
+import { Renderer } from './renderer.js?v=19';
 import { sfx } from './audio.js';
 
 const canvas = document.getElementById('gameCanvas');
@@ -380,10 +380,59 @@ canvas.addEventListener('wheel', (e) => {
   cam.zoom = Math.max(0.65, Math.min(1.85, cam.zoom - e.deltaY * 0.001));
 }, { passive: false });
 
+let inspectInfo = null; // { obj, label, color, timer }
+function findObjectAtWorld(wx, wy) {
+  for (const st of world.structures) {
+    if (Math.hypot(st.x - wx, st.y - wy) < 1.8) {
+      return { obj: st, label: st.name, color: '#ffe07d' };
+    }
+  }
+  for (const o of OUTPOSTS) {
+    if (Math.hypot(o.x - wx, o.y - wy) < 1.8) {
+      return { obj: o, label: o.name, color: '#ffe07d' };
+    }
+  }
+  for (const e of enemies) {
+    if (Math.hypot(e.x - wx, e.y - wy) < 1.2) {
+      const enName = e.type === 'crab' ? 'Каменный краб' : e.type === 'wolf' ? 'Волк' : 'Лесной кабан';
+      return { obj: e, label: enName, color: '#ff8a6b' };
+    }
+  }
+  if (state.lostBag && Math.hypot(state.lostBag.x - wx, state.lostBag.y - wy) < 1.2) {
+    return { obj: state.lostBag, label: 'Потерянный мешок', color: '#ff8a6b' };
+  }
+  for (const c of state.droppedCrates) {
+    if (Math.hypot(c.x - wx, c.y - wy) < 1.2) {
+      return { obj: c, label: 'Ящик с вещами', color: '#ffe07d' };
+    }
+  }
+  for (const n of world.nodes) {
+    if (n.respawnTimer > 0) continue;
+    if (Math.hypot(n.x - wx, n.y - wy) < 1.35) {
+      return { obj: n, label: n.name || n.type, color: '#9ef0ff' };
+    }
+  }
+  return null;
+}
+
+canvas.addEventListener('pointermove', (e) => {
+  if (!state.started || e.pointerType !== 'mouse') return;
+  const rect = canvas.getBoundingClientRect();
+  const w = renderer.screenToWorld(e.clientX - rect.left, e.clientY - rect.top, cam);
+  const found = findObjectAtWorld(w.x, w.y);
+  if (found) {
+    inspectInfo = { ...found, timer: 2.0 };
+  }
+});
+
 canvas.addEventListener('pointerdown', (e) => {
   if (!state.started) return;
   const rect = canvas.getBoundingClientRect();
   const w = renderer.screenToWorld(e.clientX - rect.left, e.clientY - rect.top, cam);
+  const found = findObjectAtWorld(w.x, w.y);
+  if (found) {
+    inspectInfo = { ...found, timer: 2.0 };
+  }
   moveTarget = { x: w.x, y: w.y };
   // Если кликнули рядом с героем — сразу удар/сбор
   if (Math.hypot(w.x - state.player.x, w.y - state.player.y) < 2.2) {
@@ -1258,12 +1307,16 @@ function loop(ts) {
   }
 
   if (state.started) update(dt);
-  renderer.render(state, cam, enemies, particles, popups, dt);
+  renderer.render(state, cam, enemies, particles, popups, dt, inspectInfo);
   requestAnimationFrame(loop);
 }
 
 function update(dt) {
   updateTutorial(dt);
+  if (inspectInfo && inspectInfo.timer > 0) {
+    inspectInfo.timer -= dt;
+    if (inspectInfo.timer <= 0) inspectInfo = null;
+  }
   const p = state.player;
   // Время суток (полный цикл ~3.5 минуты)
   state.timeOfDay += dt / 210;
