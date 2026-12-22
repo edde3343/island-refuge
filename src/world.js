@@ -121,7 +121,7 @@ export function generateWorld() {
     { id: 'house', type: 'house', x: 48.5, y: 57.5, name: 'Дом', interact: 'house' },
     { id: 'barn', type: 'barn', x: 43.5, y: 58.5, name: 'Склад-амбар', interact: 'storage' },
     { id: 'campfire', type: 'campfire', x: 54.0, y: 60.5, name: 'Костёр', interact: 'campfire' },
-    { id: 'smelter', type: 'smelter', x: 58.0, y: 57.5, name: 'Плавильня', interact: 'craft' },
+    { id: 'smelter', type: 'smelter', x: 58.0, y: 57.5, name: 'Печь', interact: 'craft' },
     { id: 'workbench', type: 'workbench', x: 60.5, y: 59.8, name: 'Верстак', interact: 'craft' },
     { id: 'garden1', type: 'garden', x: 56.5, y: 63.5, name: 'Грядка', interact: 'garden' },
     { id: 'pier', type: 'pier', x: 65.5, y: 69.5, name: 'Причал и лодка', interact: 'pier' },

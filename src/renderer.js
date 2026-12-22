@@ -531,7 +531,7 @@ export class Renderer {
         const h = 84 * z;
         const w = h * (this.smelterImg.width / this.smelterImg.height);
         ctx.drawImage(this.smelterImg, x - w * 0.5, y - h + 16 * z, w, h);
-        this.drawLabel(ctx, 'Плавильня [E]', x, y - h + 12 * z, z);
+        this.drawLabel(ctx, 'Печь [E]', x, y - h + 12 * z, z);
         return;
       }
       ctx.fillStyle = '#7c7872';
@@ -545,7 +545,7 @@ export class Renderer {
       ctx.beginPath();
       ctx.arc(x, y - 12 * z, 10 * z, Math.PI, 0);
       ctx.fill();
-      this.drawLabel(ctx, 'Плавильня [E]', x, y - 54 * z, z);
+      this.drawLabel(ctx, 'Печь [E]', x, y - 54 * z, z);
     } else if (st.type === 'workbench') {
       this.drawShadow(ctx, x, y + 4 * z, 30 * z, 10 * z);
       if (this.workbenchReady) {

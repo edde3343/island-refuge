@@ -484,6 +484,8 @@ function performInteract() {
     state.storageOpened = true;
     openTab('storage', true);
   } else if (near.interact === 'craft') {
+    if (near.id === 'workbench') activeStation = 'workbench';
+    else if (near.id === 'smelter') activeStation = 'kiln';
     openTab('craft', true);
   } else if (near.interact === 'market' || near.interact === 'ferryman') {
     openTab('market', true);
@@ -788,13 +790,13 @@ const QUESTS = [
   },
   {
     title: '5/9 · Первый крафт',
-    desc: () => `У Верстака / Плавильни ${actHint()} сделай 1 предмет`,
+    desc: () => `У Верстака / Печи ${actHint()} сделай 1 предмет`,
     progress: () => state.stats.crafted >= 1 || state.craftStarted ? '1 / 1' : '0 / 1',
     done: () => state.stats.crafted >= 1 || state.craftStarted,
     rewardText: '+10🪙',
     reward: () => { state.coins += 10; },
     tab: 'craft',
-    hint: () => `Подойди вплотную к Верстаку или Плавильне, нажми ${actHint()} и поставь 1 предмет в очередь.`,
+    hint: () => `Подойди вплотную к Верстаку или Печи, нажми ${actHint()} и поставь 1 предмет в очередь.`,
   },
   {
     title: '6/9 · Порядок на базе',
@@ -930,15 +932,15 @@ function getTutorialSteps() {
       { maxT: 120, minT: 95, title: '📘 Шаг 1/5 · Движение', text: 'Используй джойстик слева, 🏃 для бега или двойное касание по объекту.' },
       { maxT: 95, minT: 70, title: '📘 Шаг 2/5 · Добыча ресурсов', text: 'Подойди к дереву, кусту или камню и нажми ✊. Следи за весом рюкзака и энергией!' },
       { maxT: 70, minT: 45, title: '📘 Шаг 3/5 · Костёр и еда', text: 'Подойди к костру и нажми ✊ для отдыха. Кровать в Доме восстанавливает силы быстрее.' },
-      { maxT: 45, minT: 20, title: '📘 Шаг 4/5 · Постройки', text: 'Взаимодействовать с Домом, Складом, Верстаком, Плавильней и Менялой можно только вплотную через ✊.' },
+      { maxT: 45, minT: 20, title: '📘 Шаг 4/5 · Постройки', text: 'Взаимодействовать с Домом, Складом, Верстаком, Печью и Менялой можно только вплотную через ✊.' },
       { maxT: 20, minT: 0, title: '📘 Шаг 5/5 · Ночь и цель', text: 'Ночью энергия тает быстрее, а вне базы ходят звери. Цель: улучши Дом до Ур.5 и подай «Радиосигнал»!' },
     ];
   }
   return [
-    { maxT: 120, minT: 95, title: '📘 Шаг 1/5 · Движение', text: `Двигайся: ${primaryKey('up')}/${primaryKey('left')}/${primaryKey('down')}/${primaryKey('right')} или клик по земле. Бег: удерживай ${primaryKey('run')}. Колесо мыши — зум.` },
+    { maxT: 120, minT: 95, title: '📘 Шаг 1/5 · Движение', text: `Двигайся: ${primaryKey('up')}/${primaryKey('left')}/${primaryKey('down')}/${primaryKey('right')}. Бег: удерживай ${primaryKey('run')}. Колесо мыши — зум.` },
     { maxT: 95, minT: 70, title: '📘 Шаг 2/5 · Добыча ресурсов', text: `Подойди к дереву, кусту или камню и нажми ${primaryKey('mine')}. Следи за весом рюкзака и энергией!` },
     { maxT: 70, minT: 45, title: '📘 Шаг 3/5 · Костёр и еда', text: `Подойди к костру и нажми ${primaryKey('interact')} для отдыха. Кровать в Доме восстанавливает силы быстрее.` },
-    { maxT: 45, minT: 20, title: '📘 Шаг 4/5 · Постройки', text: `Взаимодействовать с Домом, Складом, Верстаком, Плавильней и Менялой можно только вплотную через ${primaryKey('interact')}.` },
+    { maxT: 45, minT: 20, title: '📘 Шаг 4/5 · Постройки', text: `Взаимодействовать с Домом, Складом, Верстаком, Печью и Менялой можно только вплотную через ${primaryKey('interact')}.` },
     { maxT: 20, minT: 0, title: '📘 Шаг 5/5 · Ночь и цель', text: `Ночью включай фонарь (${primaryKey('lantern')}) и беги на ${primaryKey('run')}. Цель: улучши Дом до Ур.5 и подай «Радиосигнал»!` },
   ];
 }
@@ -1078,11 +1080,89 @@ function openSettings() {
 }
 document.getElementById('btn-settings').onclick = openSettings;
 
+const CAT_NAMES = {
+  res: 'Ресурс',
+  mat: 'Материал / полуфабрикат',
+  food: 'Еда / восстановление',
+  tool: 'Инструмент',
+  armor: 'Броня',
+  final: 'Деталь спасения',
+};
+
+function openItemInfo(itemId) {
+  const it = ITEMS[itemId];
+  if (!it) return;
+  const recs = RECIPES.filter(r => r.out === itemId);
+  const usedIn = RECIPES.filter(r => r.in && r.in[itemId]);
+  const recHtml = recs.length
+    ? recs.map(r => {
+        const st = STATIONS.find(s => s.id === r.station);
+        const stLabel = st ? `${st.icon} ${st.name} (Дом Ур.${st.houseReq})` : r.station;
+        const ing = Object.entries(r.in).map(([k, v]) => {
+          const have = countTotal(state, k);
+          return `${ITEMS[k]?.icon || ''} ${ITEMS[k]?.name || k}: <b>${have}/${v}</b>`;
+        }).join(' · ');
+        return `<div class="card"><div class="card-title">🛠️ Крафт: ${stLabel}</div>
+          <div class="card-sub">Выход: ×${r.qty} · Время: ${r.time}с</div>
+          <div class="card-sub">${ing}</div></div>`;
+      }).join('')
+    : `<div class="card"><div class="card-sub">Добывается в мире, на грядке, причале или через бартер/аванпосты.</div></div>`;
+  const usedHtml = usedIn.length
+    ? `<div class="card" style="margin-top:8px;"><div class="card-title">🔗 Используется в рецептах</div>
+        <div class="card-sub">${usedIn.map(r => `${ITEMS[r.out]?.icon || ''} ${ITEMS[r.out]?.name || r.out}`).join(' · ')}</div></div>`
+    : '';
+  const extra = it.heal || it.energy ? `<div class="card-sub">Эффект: ❤️ +${it.heal || 0} · ⚡ +${it.energy || 0}</div>` : '';
+  activeTab = 'info';
+  resetInputState();
+  overlay.classList.add('open');
+  panelTitle.textContent = `ℹ️ ${it.icon} ${it.name}`;
+  panelBody.innerHTML = `
+    <div class="card" style="margin-bottom:10px;">
+      <div class="card-title">${it.icon} ${it.name}</div>
+      <div class="card-sub">Тип: <b>${CAT_NAMES[it.cat] || 'Предмет'}</b> · Вес: <b>${(it.weight / 1000).toFixed(2)} кг</b> · Цена: <b>${it.value}🪙</b></div>
+      <div class="card-sub">В рюкзаке: <b>${countInInventory(state, itemId)}</b> · На складе: <b>${state.storage[itemId] || 0}</b></div>
+      ${extra}
+    </div>
+    ${recHtml}
+    ${usedHtml}
+  `;
+}
+
+function openGuideModal() {
+  activeTab = 'guide';
+  resetInputState();
+  overlay.classList.add('open');
+  panelTitle.textContent = 'ℹ️ Справочник новичка';
+  panelBody.innerHTML = `
+    <div class="grid-cards">
+      <div class="card">
+        <div class="card-title">🎮 Управление</div>
+        <div class="card-sub"><b>WASD</b> / джойстик — движение<br><b>Пробел</b> — добыча дерева, камня, ягод (несколько ударов)<br><b>E</b> / ✊ — действие у объекта<br><b>F</b> — фонарь ночью · <b>Shift</b> — бег</div>
+      </div>
+      <div class="card">
+        <div class="card-title">🏠 Что есть на базе</div>
+        <div class="card-sub"><b>Костёр</b> — отдых (HP и энергия)<br><b>Дом</b> — кровать, мебель и улучшение до Ур.5<br><b>Склад</b> — хранение ресурсов без лимита веса<br><b>Верстак / Печь</b> — крафт предметов (очередь уходит на склад)</div>
+      </div>
+      <div class="card">
+        <div class="card-title">🎣 Рыба, рынок и цели</div>
+        <div class="card-sub"><b>Причал</b> (справа внизу) — рыбалка (нужен 1 свободный слот)<br><b>Меняла / Лодочник</b> — обмен, продажа (комиссия 13%, 36с) и заказы<br><b>Мини-карта</b> — клик для бесплатного телепорта домой</div>
+      </div>
+      <div class="card">
+        <div class="card-title">💡 Кнопка «i» на предметах</div>
+        <div class="card-sub">Нажимайте жёлтый кружок <b>i</b> рядом с любым рецептом, чтобы узнать, <b>где предмет берётся, из чего крафтится и зачем нужен</b>.</div>
+      </div>
+    </div>
+  `;
+}
+
+const infoBtnEl = document.getElementById('btn-info');
+if (infoBtnEl) infoBtnEl.onclick = openGuideModal;
+
 function openBackpack() {
   activeTab = 'backpack';
   overlay.classList.add('open');
   const limits = getBackpackLimits(state);
-  const wKg = (getInventoryWeight(state) / 1000).toFixed(2);
+  const wKg = (getInventoryWeight(state) / 1000).toFixed(1);
   const maxKg = (limits.maxWeight / 1000).toFixed(0);
   const slots = getInventorySlotsUsed(state);
   panelTitle.textContent = `🎒 Рюкзак (${slots}/${limits.maxSlots} слотов · ${wKg}/${maxKg} кг)`;
@@ -1090,7 +1170,7 @@ function openBackpack() {
   const tiles = state.inventory.map(s => {
     const it = ITEMS[s.id];
     if (!it) return '';
-    const stackKg = ((it.weight * s.qty) / 1000).toFixed(2);
+    const stackKg = ((it.weight * s.qty) / 1000).toFixed(1);
     const useBtn = it.cat === 'food'
       ? `<button class="btn green" data-bp-use="${s.id}" title="+${it.heal || 0} HP / +${it.energy || 0} ⚡">Съесть</button>`
       : s.id === 'lantern'
@@ -1182,8 +1262,9 @@ function updateHud() {
   state.hotbar.forEach((itemId, i) => {
     const it = ITEMS[itemId];
     const qty = countInInventory(state, itemId);
+    const lanternActive = itemId === 'lantern' && state.player.lanternOn;
     const slot = document.createElement('div');
-    slot.className = `hotbar-slot ${i === state.selectedHotbar ? 'active' : ''}`;
+    slot.className = `hotbar-slot ${i === state.selectedHotbar ? 'active' : ''} ${lanternActive ? 'lantern-on' : ''}`;
     slot.innerHTML = `<span class="key">${i + 1}</span><span>${it ? it.icon : ''}</span>${qty > 0 ? `<span class="qty">${qty}</span>` : ''}`;
     slot.onclick = () => useHotbarSlot(i);
     hb.appendChild(slot);
@@ -1416,7 +1497,7 @@ function renderTab() {
       const outIt = ITEMS[r.out];
       const ok = canAfford(r.in) && state.craftQueue.length < 4;
       return `<div class="card">
-        <div class="card-title">${outIt.icon} ${outIt.name} ×${r.qty}</div>
+        <div class="card-title">${outIt.icon} ${outIt.name} ×${r.qty} <button class="info-btn" data-info-item="${r.out}" title="О предмете и рецепте">i</button></div>
         <div class="card-sub">Время: ${r.time}с · ${formatCost(r.in)}</div>
         <button class="btn green" data-craft="${r.id}" ${ok ? '' : 'disabled'}>В очередь</button>
       </div>`;
@@ -1429,6 +1510,9 @@ function renderTab() {
     `;
     panelBody.querySelectorAll('[data-station]').forEach(b => {
       b.onclick = () => { activeStation = b.dataset.station; renderTab(); };
+    });
+    panelBody.querySelectorAll('[data-info-item]').forEach(b => {
+      b.onclick = () => openItemInfo(b.dataset.infoItem);
     });
     panelBody.querySelectorAll('[data-craft]').forEach(b => {
       b.onclick = () => {
