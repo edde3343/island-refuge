@@ -843,6 +843,25 @@ const QUESTS = [
   },
 ];
 
+function getQuestMaterials(q) {
+  let reqObj = null;
+  if (q.title.startsWith('7/9')) {
+    reqObj = HOUSE_LEVELS[1]?.cost || null;
+  } else if (q.title.startsWith('8/9')) {
+    const nextOp = OUTPOSTS.find(o => (state.outposts[o.id]?.level || 0) === 0) || OUTPOSTS[0];
+    reqObj = nextOp ? nextOp.cost : null;
+  } else if (q.title.startsWith('9/9')) {
+    reqObj = FINAL_REQUIREMENT.items;
+  }
+  if (!reqObj) return [];
+  return Object.entries(reqObj).map(([id, need]) => {
+    const have = countTotal(state, id);
+    const left = Math.max(0, need - have);
+    const it = ITEMS[id];
+    return { id, name: it ? it.name : id, icon: it ? it.icon : '📦', need, have, left };
+  });
+}
+
 function checkQuests() {
   while (state.questStep < QUESTS.length) {
     const q = QUESTS[state.questStep];
@@ -863,22 +882,51 @@ function checkQuests() {
   if (state.questStep >= QUESTS.length) {
     qt.textContent = '🎉 Остров освоен!';
     qd.textContent = 'Свободная игра';
-    qp.textContent = 'Все цели выполнены';
+    qp.innerHTML = 'Все цели выполнены';
   } else {
     const q = QUESTS[state.questStep];
     qt.textContent = `🎯 ${q.title}`;
     qd.textContent = typeof q.desc === 'function' ? q.desc() : q.desc;
-    qp.textContent = `${q.progress()} · Награда: ${q.rewardText}`;
+    const mats = getQuestMaterials(q);
+    const matHtml = mats.length
+      ? `<div class="quest-mats">${mats.map(m =>
+          `<span class="quest-mat-pill ${m.left === 0 ? 'ok' : ''}">${m.icon} ${m.have}/${m.need}${m.left > 0 ? ` (−${m.left})` : ''}</span>`
+        ).join('')}</div>`
+      : '';
+    qp.innerHTML = `${q.progress()} · Награда: ${q.rewardText}${matHtml}`;
   }
 }
 
 document.getElementById('quest-tracker').onclick = () => {
   const q = QUESTS[state.questStep];
   if (!q) { toast('Все цели выполнены! Можно свободно обустраивать остров.'); return; }
-  toast(typeof q.hint === 'function' ? q.hint() : q.hint);
-  if (q.tab && isNearInteract([q.tab === 'craft' ? 'craft' : q.tab === 'market' ? 'market' : q.tab])) {
-    openTab(q.tab, true);
-  }
+  activeTab = 'quest';
+  resetInputState();
+  overlay.classList.add('open');
+  panelTitle.textContent = `🎯 ${q.title}`;
+  const descText = typeof q.desc === 'function' ? q.desc() : q.desc;
+  const hintText = typeof q.hint === 'function' ? q.hint() : q.hint;
+  const mats = getQuestMaterials(q);
+  const matsHtml = mats.length
+    ? `<div style="margin-top:10px;"><b>Необходимые материалы:</b></div>
+       <div class="tile-grid" style="margin-top:6px;">
+         ${mats.map(m => `
+           <div class="item-tile">
+             <span class="item-tile-qty">${m.have}/${m.need}</span>
+             <div class="item-tile-icon">${m.icon}</div>
+             <div class="item-tile-name">${m.name}</div>
+             <div class="item-tile-weight">${m.left === 0 ? '✅ Готово' : `Осталось: ${m.left}`}</div>
+           </div>`).join('')}
+       </div>`
+    : '';
+  panelBody.innerHTML = `
+    <div class="card">
+      <div class="card-title">${descText}</div>
+      <div class="card-sub">${hintText}</div>
+      <div class="card-sub">Прогресс: <b>${q.progress()}</b> · Награда: <b>${q.rewardText}</b></div>
+    </div>
+    ${matsHtml}
+  `;
 };
 
 // ---------- ОБУЧЕНИЕ НА 2 МИНУТЫ И НАСТРОЙКИ ----------

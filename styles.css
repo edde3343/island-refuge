@@ -367,6 +367,12 @@ html, body {
 #quest-title { font-weight: 800; color: var(--gold); margin-bottom: 2px; font-size: 12px; }
 #quest-desc { color: var(--parchment); font-weight: 600; }
 #quest-progress { margin-top: 3px; font-weight: 800; color: #ffe58f; font-size: 11px; }
+.quest-mats { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.quest-mat-pill {
+  background: rgba(44, 29, 19, 0.55); border: 1px solid rgba(246, 235, 212, 0.35);
+  border-radius: 6px; padding: 1px 5px; font-size: 10px; font-weight: 700; color: var(--parchment);
+}
+.quest-mat-pill.ok { border-color: #7ee081; color: #c7f9cc; }
 
 @media (max-width: 760px), (pointer: coarse) {
   #mobile-controls { display: block; }
@@ -386,14 +392,16 @@ html, body {
   }
   #quest-tracker {
     top: calc(106px + env(safe-area-inset-top)); left: calc(8px + env(safe-area-inset-left)); right: auto;
-    padding: 5px 9px; max-width: 185px; font-size: 10px;
+    padding: 5px 9px; max-width: 195px; font-size: 10px;
+    background: rgba(94, 58, 32, 0.72);
+    backdrop-filter: blur(2px);
   }
   #quest-title { font-size: 11px; }
   #quest-progress { font-size: 10px; }
   #btn-drop-heavy { top: calc(170px + env(safe-area-inset-top)); left: calc(8px + env(safe-area-inset-left)); right: auto; }
   #hotbar { gap: 4px; padding: 4px 6px; }
   #joystick-zone { bottom: calc(72px + env(safe-area-inset-bottom)); left: env(safe-area-inset-left); width: 46vw; height: 40dvh; }
-  #mobile-actions { bottom: calc(96px + env(safe-area-inset-bottom)); right: calc(14px + env(safe-area-inset-right)); display: flex; gap: 10px; }
+  #mobile-actions { bottom: calc(122px + env(safe-area-inset-bottom)); right: calc(14px + env(safe-area-inset-right)); display: flex; gap: 10px; }
   .mob-btn { width: 60px; height: 60px; font-size: 26px; }
 }
 
