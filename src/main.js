@@ -215,6 +215,7 @@ function fishAtPier() {
   if (!canAddToInventory(state, 'fish', 1, false)) { toast('Нет места в рюкзаке!'); return; }
   state.player.energy -= 14;
   addToInventory(state, 'fish', 1);
+  state.fishCaught = (state.fishCaught || 0) + 1;
   addPopup(state.player.x, state.player.y - 1.0, '+1 🐟 Рыба', '#9ef0ff');
   toast('Поймана свежая рыба!');
   updateHud();
@@ -305,6 +306,7 @@ function performInteract() {
   } else if (near.interact === 'house') {
     openTab('house', true);
   } else if (near.interact === 'storage') {
+    state.storageOpened = true;
     openTab('storage', true);
   } else if (near.interact === 'craft') {
     openTab('craft', true);
@@ -421,66 +423,84 @@ document.getElementById('minimap-wrap').onclick = () => {
 
 const QUESTS = [
   {
-    title: '1/7 · Первые ресурсы',
-    desc: 'Добудь 3 ресурса (Пробел / клик / Сбор)',
+    title: '1/9 · Первый шаг',
+    desc: 'Добудь 1 любой ресурс (Пробел / Сбор)',
+    progress: () => `${Math.min(1, state.stats.mined)} / 1`,
+    done: () => state.stats.mined >= 1,
+    rewardText: '+5🪙',
+    reward: () => { state.coins += 5; },
+    hint: 'Подойди к ближайшему дереву, кусту или камню и нажми Пробел (или «Сбор» на телефоне).',
+  },
+  {
+    title: '2/9 · Первые припасы',
+    desc: 'Добудь 3 ресурса',
     progress: () => `${Math.min(3, state.stats.mined)} / 3`,
     done: () => state.stats.mined >= 3,
-    rewardText: '+20🪙',
-    reward: () => { state.coins += 20; },
-    hint: 'Подойди к дереву, кусту или камню и нажми Пробел (или кнопку «Сбор» на телефоне).',
+    rewardText: '+8🪙',
+    reward: () => { state.coins += 8; },
+    hint: 'Собери ещё немного дерева, камня или ягод рядом с базой.',
   },
   {
-    title: '2/7 · Первый крафт',
-    desc: 'Открой КРАФТ и сделай 1 предмет',
-    progress: () => state.stats.crafted >= 1 || state.craftStarted ? '1 / 1' : '0 / 1',
-    done: () => state.stats.crafted >= 1 || state.craftStarted,
-    rewardText: '+25🪙',
-    reward: () => { state.coins += 25; },
-    tab: 'craft',
-    hint: 'Нажми вкладку «КРАФТ» внизу и добавь любой рецепт в очередь (например, верёвку).',
+    title: '3/9 · Разведка берега',
+    desc: 'Поймай 1 рыбу на причале [E]',
+    progress: () => `${Math.min(1, state.fishCaught || 0)} / 1`,
+    done: () => (state.fishCaught || 0) >= 1,
+    rewardText: '+10🪙',
+    reward: () => { state.coins += 10; },
+    hint: 'Иди к причалу с лодкой на юго-востоке берега и нажми E, чтобы поймать рыбу.',
   },
   {
-    title: '3/7 · Тепло очага',
-    desc: 'Подойди к костру и нажми E',
+    title: '4/9 · Тепло очага',
+    desc: 'Подойди к костру и нажми [E]',
     progress: () => state.campfireUsed ? '1 / 1' : '0 / 1',
     done: () => !!state.campfireUsed,
-    rewardText: '+15🪙, +2 Ягоды',
-    reward: () => { state.coins += 15; addToInventory(state, 'berries', 2); },
-    hint: 'Костёр находится рядом с домом. Подойди к нему и нажми E, чтобы восстановить HP и энергию.',
+    rewardText: '+6🪙, +1 Ягода',
+    reward: () => { state.coins += 6; addToInventory(state, 'berries', 1); },
+    hint: 'Костёр находится рядом с домом. Нажми E, чтобы восстановить HP и энергию.',
   },
   {
-    title: '4/7 · Укрепление базы',
+    title: '5/9 · Первый крафт',
+    desc: 'У Верстака / Плавильни [E] сделай 1 предмет',
+    progress: () => state.stats.crafted >= 1 || state.craftStarted ? '1 / 1' : '0 / 1',
+    done: () => state.stats.crafted >= 1 || state.craftStarted,
+    rewardText: '+12🪙',
+    reward: () => { state.coins += 12; },
+    tab: 'craft',
+    hint: 'Подойди вплотную к Верстаку или Плавильне, нажми E и поставь 1 предмет в очередь.',
+  },
+  {
+    title: '6/9 · Порядок на базе',
+    desc: 'Открой Склад-амбар [E]',
+    progress: () => state.storageOpened ? '1 / 1' : '0 / 1',
+    done: () => !!state.storageOpened,
+    rewardText: '+10🪙',
+    reward: () => { state.coins += 10; },
+    tab: 'storage',
+    hint: 'Подойди вплотную к Складу-амбару (левее дома) и нажми E, чтобы разгрузить рюкзак.',
+  },
+  {
+    title: '7/9 · Укрепление базы',
     desc: 'Улучши Дом до Ур. 2',
     progress: () => `Ур. ${state.houseLevel} / 2`,
     done: () => state.houseLevel >= 2,
-    rewardText: '+50🪙',
-    reward: () => { state.coins += 50; },
+    rewardText: '+25🪙',
+    reward: () => { state.coins += 25; },
     tab: 'house',
-    hint: 'Открой вкладку «ДОМ» и нажми «Улучшить дом». Откроются Плавильня, Ткацкий станок и Кухня!',
+    hint: 'Подойди к Дому, нажми E и улучши его. Откроются Плавильня, Ткацкий станок и Кухня!',
   },
   {
-    title: '5/7 · Первый аванпост',
+    title: '8/9 · Первый аванпост',
     desc: 'Построй любой аванпост в биоме',
     progress: () => `${Object.values(state.outposts).filter(o => o.level > 0).length} / 1`,
     done: () => Object.values(state.outposts).some(o => o.level > 0),
-    rewardText: '+80🪙',
-    reward: () => { state.coins += 80; },
+    rewardText: '+40🪙',
+    reward: () => { state.coins += 40; },
     tab: 'outposts',
-    hint: 'Вкладка «АВАНПОСТЫ» покажет дистанцию до постов. Победи стражей и построй автодобычу!',
+    hint: 'Дойди до аванпоста, победи стражей и нажми E для постройки автодобычи.',
   },
   {
-    title: '6/7 · Маяк-убежище',
-    desc: 'Улучши Дом до Ур. 5',
-    progress: () => `Ур. ${state.houseLevel} / 5`,
-    done: () => state.houseLevel >= 5,
-    rewardText: '+150🪙',
-    reward: () => { state.coins += 150; },
-    tab: 'house',
-    hint: 'Собирай железо, золото, детали и улучшай Дом до 5-го уровня — откроется финальная цель.',
-  },
-  {
-    title: '7/7 · Спасение!',
-    desc: 'Подай «Радиосигнал спасения» в Доме',
+    title: '9/9 · Спасение!',
+    desc: 'Дом Ур.5 + «Радиосигнал спасения»',
     progress: () => {
       const a = Math.min(1, countTotal(state, 'optical_module'));
       const b = Math.min(1, countTotal(state, 'generator'));
@@ -491,7 +511,7 @@ const QUESTS = [
     rewardText: 'Победа!',
     reward: () => {},
     tab: 'house',
-    hint: 'Скрафти Оптический модуль, Генератор и 2 Микросхемы (Инженерный стол и Лаборатория), затем подай сигнал во вкладке «ДОМ».',
+    hint: 'Улучши Дом до Ур.5, скрафти Оптический модуль, Генератор и 2 Микросхемы, затем подай сигнал!',
   },
 ];
 

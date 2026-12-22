@@ -69,6 +69,8 @@ export function createInitialState() {
     questStep: 0,
     campfireUsed: false,
     craftStarted: false,
+    fishCaught: 0,
+    storageOpened: false,
   };
 }
 
