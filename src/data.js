@@ -156,11 +156,11 @@ export const RECIPES = [
 ];
 
 export const HOUSE_LEVELS = [
-  { level: 1, name: 'Хижина', slots: 6, maxWeight: 18000, storageSlots: 20, cost: null, desc: 'Стартовое убежище. Открыты Ручной крафт, Верстак и Печь.' },
-  { level: 2, name: 'Уютный дом', slots: 8, maxWeight: 24000, storageSlots: 32, cost: { wood: 14, stone: 10, plank: 4 }, desc: 'Открыты Плавильня, Ткацкий станок и Кухня.' },
-  { level: 3, name: 'Укреплённая усадьба', slots: 11, maxWeight: 32000, storageSlots: 48, cost: { plank: 10, brick: 6, copper_ingot: 4 }, desc: 'Открыт Инженерный стол. Можно готовиться к экспедициям.' },
-  { level: 4, name: 'Исследовательский дом', slots: 14, maxWeight: 42000, storageSlots: 64, cost: { plank: 14, iron_ingot: 6, glass: 3, scrap: 6 }, desc: 'Открыта Лаборатория для финальных модулей.' },
-  { level: 5, name: 'Маяк-убежище', slots: 14, maxWeight: 42000, storageSlots: 80, cost: { iron_ingot: 8, gold_ingot: 2, gear: 3, battery: 2 }, desc: 'Готовность к запуску «Радиосигнала спасения»!' },
+  { level: 1, name: 'Хижина', slots: 6, maxWeight: 18000, storageSlots: 20, cost: null, reqFurn: 2, desc: 'Стартовое убежище. Открыты Ручной крафт, Верстак и Печь.' },
+  { level: 2, name: 'Уютный дом', slots: 8, maxWeight: 24000, storageSlots: 32, cost: { wood: 14, stone: 10, plank: 4 }, reqFurn: 3, desc: 'Открыты Плавильня, Ткацкий станок и Кухня.' },
+  { level: 3, name: 'Укреплённая усадьба', slots: 11, maxWeight: 32000, storageSlots: 48, cost: { plank: 10, brick: 6, copper_ingot: 4 }, reqFurn: 4, desc: 'Открыт Инженерный стол. Можно готовиться к экспедициям.' },
+  { level: 4, name: 'Исследовательский дом', slots: 14, maxWeight: 42000, storageSlots: 64, cost: { plank: 14, iron_ingot: 6, glass: 3, scrap: 6 }, reqFurn: 5, desc: 'Открыта Лаборатория для финальных модулей.' },
+  { level: 5, name: 'Маяк-убежище', slots: 14, maxWeight: 42000, storageSlots: 80, cost: { iron_ingot: 8, gold_ingot: 2, gear: 3, battery: 2 }, reqFurn: 6, desc: 'Готовность к запуску «Радиосигнала спасения»!' },
 ];
 
 export const OUTPOSTS = [

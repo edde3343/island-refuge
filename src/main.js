@@ -1263,12 +1263,17 @@ function renderTab() {
         <div class="card-title">${h.name}</div>
         <div class="card-sub">${h.desc}</div>
         <div class="card-sub">Рюкзак: <b>${h.slots} слотов / ${(h.maxWeight / 1000).toFixed(0)} кг</b> · Склад: <b>${h.storageSlots} слотов</b></div>
-        ${next ? `
+        ${next ? (() => {
+          const furnCount = state.furniture.length;
+          const furnReq = next.reqFurn || 0;
+          const furnOk = furnCount >= furnReq;
+          return `
           <div class="card-sub">Улучшение до «${next.name}»: ${formatCost(next.cost)}</div>
+          <div class="card-sub">Уют (предметы в «Жилье»): <b>${furnCount}/${furnReq}</b> ${furnOk ? '✅' : `(нужно ещё ${furnReq - furnCount})`}</div>
           <div class="row">
-            <button class="btn green" id="btn-upgrade-house" ${canAfford(next.cost) ? '' : 'disabled'}>Улучшить дом</button>
-          </div>
-        ` : `<div class="card-sub"><b>Максимальный уровень дома достигнут!</b></div>`}
+            <button class="btn green" id="btn-upgrade-house" ${canAfford(next.cost) && furnOk ? '' : 'disabled'}>Улучшить дом</button>
+          </div>`;
+        })() : `<div class="card-sub"><b>Максимальный уровень дома достигнут!</b></div>`}
         <div class="row" style="margin-top:6px;">
           <button class="btn green" id="btn-rest-bed">🛏️ Прилечь на кровать (5 сек)</button>
           <button class="btn gold" id="btn-rescue-signal" ${canWin ? '' : 'disabled'}>
@@ -1297,6 +1302,10 @@ function renderTab() {
     drawRoomCanvas();
     const upBtn = document.getElementById('btn-upgrade-house');
     if (upBtn) upBtn.onclick = () => {
+      if (state.furniture.length < (next.reqFurn || 0)) {
+        toast(`Сначала купите предметы для уюта (${state.furniture.length}/${next.reqFurn}).`);
+        return;
+      }
       if (consumeFromTotal(state, next.cost)) {
         state.houseLevel++;
         toast(`Дом улучшен до уровня ${state.houseLevel}!`);
