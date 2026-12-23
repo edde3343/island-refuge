@@ -10,7 +10,7 @@ import {
   canAddToInventory, addToInventory, removeFromInventory, consumeFromTotal,
   addToStorage, dropHeaviestStack, pickDailyOrders, isOnBelt,
 } from './state.js';
-import { Renderer } from './renderer.js?v=60';
+import { Renderer } from './renderer.js?v=62';
 import { sfx } from './audio.js';
 import { createGuide } from './guide.js';
 
@@ -1363,6 +1363,7 @@ function renderBuildBar() {
   const bar = ensureBuildBar();
   const btnBuild = document.getElementById('btn-build');
   if (btnBuild) btnBuild.classList.toggle('active', !!buildMode);
+  document.body.classList.toggle('build-mode', !!buildMode);
   if (!buildMode) { bar.classList.remove('open'); return; }
   bar.classList.add('open');
 
@@ -1376,7 +1377,7 @@ function renderBuildBar() {
   ).join('');
 
   bar.innerHTML = `
-    <div class="build-row">
+    <div class="build-row center">
       <button class="build-btn ${buildMode === 'place' ? 'active' : ''}" data-bmode="place">🧱 Ставить</button>
       <button class="build-btn ${buildMode === 'paint' ? 'active' : ''}" data-bmode="paint">🎨 Красить</button>
       <button class="build-btn ${buildMode === 'remove' ? 'active' : ''}" data-bmode="remove">🪓 Снос</button>
@@ -1419,15 +1420,19 @@ function handleBuildClick(clientX, clientY) {
   const rect = canvas.getBoundingClientRect();
   const sx = clientX - rect.left;
   const sy = clientY - rect.top;
-  const wx = cam.x + (sx - renderer.viewW / 2) / (44 * cam.zoom);
-  const wy = cam.y + (sy - renderer.viewH / 2) / (44 * cam.zoom);
-  const tx = Math.floor(wx);
-  const ty = Math.floor(wy);
-  if (tx < 0 || tx >= MAP_SIZE || ty < 0 || ty >= MAP_SIZE) return true;
+  const wPos = renderer.screenToWorld(sx, sy, cam);
+  const wx = wPos.x;
+  const wy = wPos.y;
+  const tileX = Math.floor(wx);
+  const tileY = Math.floor(wy);
+  const tx = Math.floor(wx * 5) / 5;
+  const ty = Math.floor(wy * 5) / 5;
+  if (tileX < 0 || tileX >= MAP_SIZE || tileY < 0 || tileY >= MAP_SIZE) return true;
   if (!Array.isArray(state.blocks)) state.blocks = [];
+  const sameCell = (b) => Math.abs(b.x - tx) < 0.05 && Math.abs(b.y - ty) < 0.05;
 
   if (buildMode === 'remove') {
-    const idx = state.blocks.findLastIndex(b => b.x === tx && b.y === ty);
+    const idx = state.blocks.findLastIndex(sameCell);
     if (idx === -1) { toast('На этой клетке нет кубика.'); return true; }
     const [removed] = state.blocks.splice(idx, 1);
     const def = BLOCKS[removed.type];
@@ -1443,7 +1448,7 @@ function handleBuildClick(clientX, clientY) {
   }
 
   if (buildMode === 'paint') {
-    const blk = [...state.blocks].reverse().find(b => b.x === tx && b.y === ty);
+    const blk = [...state.blocks].reverse().find(sameCell);
     if (!blk) { toast('Нажмите на кубик, чтобы перекрасить его.'); return true; }
     blk.color = selectedBlockColor;
     sfx.ui?.();
@@ -1452,18 +1457,18 @@ function handleBuildClick(clientX, clientY) {
   }
 
   if (buildMode === 'place') {
-    const tile = world.tiles[ty * MAP_SIZE + tx];
+    const tile = world.tiles[tileY * MAP_SIZE + tileX];
     if (tile === 'water') { toast('На воде нельзя строить!'); return true; }
     const def = BLOCKS[selectedBlock];
     if (!def) return true;
-    const sameLayer = state.blocks.some(b => b.x === tx && b.y === ty && BLOCKS[b.type]?.layer === def.layer);
+    const sameLayer = state.blocks.some(b => sameCell(b) && BLOCKS[b.type]?.layer === def.layer);
     if (sameLayer) { toast('Здесь уже стоит такой кубик!'); return true; }
     if (!consumeFromTotal(state, def.cost)) {
       toast(`Не хватает ресурсов: ${formatCost(def.cost)}`);
       return true;
     }
     state.blocks.push({ id: `b_${Date.now()}_${tx}_${ty}`, type: def.id, x: tx, y: ty, color: selectedBlockColor });
-    spawnSparks(tx + 0.5, ty + 0.5, selectedBlockColor, 6);
+    spawnSparks(tx + 0.1, ty + 0.1, selectedBlockColor, 6);
     sfx.hit?.();
     toast(`Построено: ${def.icon} ${def.name}`);
     updateHud();

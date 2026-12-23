@@ -301,19 +301,19 @@ export class Renderer {
       ctx.stroke();
     }
 
-    // Построенные игроком полы (нижний слой)
+    // Построенные игроком полы (нижний слой, 1/5 тайла)
     if (Array.isArray(state.blocks) && state.blocks.length > 0) {
-      const sz = TILE_SIZE * cam.zoom;
+      const sz = TILE_SIZE * cam.zoom * 0.2;
       for (const b of state.blocks) {
         const def = BLOCKS[b.type];
         if (!def || def.layer !== 'floor') continue;
-        const s = this.worldToScreen(b.x + 0.5, b.y + 0.5, cam);
+        const s = this.worldToScreen(b.x + 0.1, b.y + 0.1, cam);
         const col = b.color || def.defaultColor;
         ctx.fillStyle = shadeHex(col, 14);
         ctx.strokeStyle = '#2c1d13';
-        ctx.lineWidth = 1.5;
-        ctx.fillRect(s.x - sz * 0.48, s.y - sz * 0.48, sz * 0.96, sz * 0.96);
-        ctx.strokeRect(s.x - sz * 0.48, s.y - sz * 0.48, sz * 0.96, sz * 0.96);
+        ctx.lineWidth = 0.8;
+        ctx.fillRect(s.x - sz * 0.5, s.y - sz * 0.5, sz, sz);
+        ctx.strokeRect(s.x - sz * 0.5, s.y - sz * 0.5, sz, sz);
       }
     }
 
@@ -329,31 +329,30 @@ export class Renderer {
       else if (item.kind === 'player') this.drawPlayer(ctx, item.obj, s.x, s.y, cam.zoom);
     }
 
-    // Построенные игроком 2.5D-кубики (стены, заборы, фонари)
+    // Построенные игроком 2.5D-кубики (стены, заборы, фонари — в 5 раз меньше)
     if (Array.isArray(state.blocks) && state.blocks.length > 0) {
-      const sz = TILE_SIZE * cam.zoom;
+      const sz = TILE_SIZE * cam.zoom * 0.2;
       for (const b of state.blocks) {
         const def = BLOCKS[b.type];
         if (!def || def.layer !== 'block') continue;
-        const s = this.worldToScreen(b.x + 0.5, b.y + 0.5, cam);
+        const s = this.worldToScreen(b.x + 0.1, b.y + 0.1, cam);
         const col = b.color || def.defaultColor;
         const h = sz * (def.height || 0.7);
-        const w = b.type === 'fence_post' ? sz * 0.52 : b.type === 'lantern_post' ? sz * 0.34 : sz * 0.92;
-        this.drawShadow(ctx, s.x, s.y + sz * 0.25, w * 0.55, sz * 0.16);
+        const w = b.type === 'fence_post' ? sz * 0.6 : b.type === 'lantern_post' ? sz * 0.5 : sz;
         ctx.strokeStyle = '#2c1d13';
-        ctx.lineWidth = 1.8;
+        ctx.lineWidth = 0.9;
         // Передняя грань
         ctx.fillStyle = shadeHex(col, -18);
-        ctx.fillRect(s.x - w / 2, s.y - h + sz * 0.28, w, h);
-        ctx.strokeRect(s.x - w / 2, s.y - h + sz * 0.28, w, h);
+        ctx.fillRect(s.x - w / 2, s.y - h + sz * 0.25, w, h);
+        ctx.strokeRect(s.x - w / 2, s.y - h + sz * 0.25, w, h);
         // Верхняя грань
         ctx.fillStyle = shadeHex(col, 24);
-        ctx.fillRect(s.x - w / 2, s.y - h, w, sz * 0.3);
-        ctx.strokeRect(s.x - w / 2, s.y - h, w, sz * 0.3);
+        ctx.fillRect(s.x - w / 2, s.y - h, w, sz * 0.35);
+        ctx.strokeRect(s.x - w / 2, s.y - h, w, sz * 0.35);
         if (b.type === 'lantern_post') {
           ctx.fillStyle = '#ffe066';
           ctx.beginPath();
-          ctx.arc(s.x, s.y - h + sz * 0.1, sz * 0.18, 0, Math.PI * 2);
+          ctx.arc(s.x, s.y - h, Math.max(2, sz * 0.28), 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
         }
@@ -1553,7 +1552,7 @@ export class Renderer {
     if (Array.isArray(state.blocks)) {
       for (const b of state.blocks) {
         const def = BLOCKS[b.type];
-        if (def && def.lightRadius) punch(b.x + 0.5, b.y + 0.5, def.lightRadius);
+        if (def && def.lightRadius) punch(b.x + 0.1, b.y + 0.1, def.lightRadius);
       }
     }
     punch(state.player.x, state.player.y, lit ? 5.8 : 1.8);

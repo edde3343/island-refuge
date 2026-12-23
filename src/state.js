@@ -321,8 +321,8 @@ export function loadState() {
             .map(b => ({
               id: typeof b.id === 'string' ? b.id : `b_${b.x}_${b.y}`,
               type: b.type,
-              x: Math.floor(b.x),
-              y: Math.floor(b.y),
+              x: Math.round(b.x * 5) / 5,
+              y: Math.round(b.y * 5) / 5,
               color: typeof b.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(b.color) ? b.color : BLOCKS[b.type].defaultColor,
             }))
         : [],

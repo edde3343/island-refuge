@@ -582,31 +582,37 @@ body.hud-edit-mode #mobile-actions * {
   pointer-events: none;
 }
 
-/* Панель строительства кубиками и выбора палитры */
+/* Панель строительства кубиками — карусель вместо пояса */
+body.build-mode #hud-bottom { display: none !important; }
 #build-bar {
-  position: fixed; bottom: calc(74px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
-  z-index: 35; display: none; flex-direction: column; align-items: center; gap: 6px;
-  padding: 8px 10px; max-width: min(440px, 96vw);
+  position: fixed; bottom: calc(10px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
+  z-index: 35; display: none; flex-direction: column; align-items: center; gap: 5px;
+  padding: 6px 10px; width: min(520px, 96vw);
+  border-radius: 14px;
 }
 #build-bar.open { display: flex; }
 .build-row {
-  display: flex; align-items: center; gap: 5px; flex-wrap: wrap; justify-content: center;
+  display: flex; align-items: center; gap: 5px; flex-wrap: nowrap;
+  overflow-x: auto; -webkit-overflow-scrolling: touch;
+  width: 100%; justify-content: flex-start; padding-bottom: 2px;
 }
+.build-row.center { justify-content: center; }
 .build-btn {
   padding: 4px 8px; min-height: 30px; border-radius: 8px; border: 1.5px solid var(--ink);
-  background: var(--parchment); color: var(--ink); font-size: 11px; font-weight: 700; cursor: pointer;
+  background: var(--parchment); color: var(--ink); font-size: 11px; font-weight: 700;
+  cursor: pointer; flex-shrink: 0; white-space: nowrap;
 }
 .build-btn.active { background: var(--gold); }
 .color-swatch {
-  width: 22px; height: 22px; border-radius: 50%;
-  border: 2px solid var(--ink); cursor: pointer; padding: 0;
+  width: 22px; height: 22px; min-width: 22px; border-radius: 50%;
+  border: 2px solid var(--ink); cursor: pointer; padding: 0; flex-shrink: 0;
 }
 .color-swatch.active {
   outline: 2px solid #fff3b0; transform: scale(1.18);
 }
 #build-custom-color {
-  width: 24px; height: 24px; border: 2px solid var(--ink); border-radius: 6px;
-  padding: 0; background: none; cursor: pointer;
+  width: 24px; height: 24px; min-width: 24px; border: 2px solid var(--ink); border-radius: 6px;
+  padding: 0; background: none; cursor: pointer; flex-shrink: 0;
 }
 
 
