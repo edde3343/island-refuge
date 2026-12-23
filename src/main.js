@@ -1311,9 +1311,26 @@ function openTechModal() {
 const techBtnEl = document.getElementById('btn-tech');
 if (techBtnEl) techBtnEl.onclick = openTechModal;
 
+function assignToBelt(itemId, slotIndex) {
+  if (!ITEMS[itemId] || slotIndex < 0 || slotIndex >= state.hotbar.length) return;
+  const existingIdx = state.hotbar.indexOf(itemId);
+  if (existingIdx !== -1 && existingIdx !== slotIndex) {
+    const tmp = state.hotbar[slotIndex];
+    state.hotbar[slotIndex] = itemId;
+    state.hotbar[existingIdx] = tmp;
+  } else {
+    state.hotbar[slotIndex] = itemId;
+  }
+  state.selectedHotbar = slotIndex;
+  toast(`${ITEMS[itemId].icon} ${ITEMS[itemId].name} → слот ${slotIndex + 1} пояса`);
+  updateHud();
+  if (activeTab === 'backpack') openBackpack();
+}
+
 function openBackpack() {
   activeTab = 'backpack';
   overlay.classList.add('open');
+  document.body.classList.add('backpack-open');
   const limits = getBackpackLimits(state);
   const wKg = (getInventoryWeight(state) / 1000).toFixed(1);
   const maxKg = (limits.maxWeight / 1000).toFixed(0);
@@ -1329,19 +1346,30 @@ function openBackpack() {
       : s.id === 'lantern'
         ? `<button class="btn gold" data-bp-use="${s.id}">${state.player.lanternOn ? 'Выкл.' : 'Вкл.'}</button>`
         : '';
+    const beltBtn = `<button class="btn gold" data-bp-belt="${s.id}" title="Поместить в выбранный слот пояса">На пояс</button>`;
     const dropBtn = (it.cat !== 'tool' && it.cat !== 'armor')
       ? `<button class="btn danger" data-bp-drop="${s.id}">Выбросить</button>`
       : '';
-    return `<div class="item-tile">
+    return `<div class="item-tile" draggable="true" data-drag-item="${s.id}">
       <span class="item-tile-qty">×${s.qty}</span>
       <div class="item-tile-icon">${it.icon}</div>
       <div class="item-tile-name">${it.name}</div>
       <div class="item-tile-weight">${stackKg} кг</div>
-      ${(useBtn || dropBtn) ? `<div class="item-tile-actions">${useBtn}${dropBtn}</div>` : ''}
+      <div class="item-tile-actions">${useBtn}${beltBtn}${dropBtn}</div>
     </div>`;
   }).join('') || '<div class="card-sub">Рюкзак пуст</div>';
 
-  panelBody.innerHTML = `<div class="tile-grid">${tiles}</div>`;
+  panelBody.innerHTML = `<div class="card-sub" style="margin-bottom:8px;">Перетащите предмет на пояс внизу или нажмите <b>«На пояс»</b> (в выбранный слот ${state.selectedHotbar + 1}).</div><div class="tile-grid">${tiles}</div>`;
+
+  panelBody.querySelectorAll('[data-drag-item]').forEach(el => {
+    el.addEventListener('dragstart', (e) => {
+      e.dataTransfer.setData('text/plain', el.dataset.dragItem);
+      e.dataTransfer.effectAllowed = 'move';
+    });
+  });
+  panelBody.querySelectorAll('[data-bp-belt]').forEach(btn => {
+    btn.onclick = () => assignToBelt(btn.dataset.bpBelt, state.selectedHotbar);
+  });
 
   panelBody.querySelectorAll('[data-bp-use]').forEach(btn => {
     btn.onclick = () => {
@@ -1419,9 +1447,26 @@ function updateHud() {
     const lanternActive = itemId === 'lantern' && state.player.lanternOn;
     const slot = document.createElement('div');
     slot.className = `hotbar-slot ${qty > 0 ? 'has-item' : 'empty'} ${i === state.selectedHotbar ? 'active' : ''} ${lanternActive ? 'lantern-on' : ''}`;
+    slot.draggable = true;
     if (it) slot.title = qty > 0 ? `${it.name} ×${qty} (на поясе, клавиша ${i + 1})` : `${it.name} (нет в рюкзаке)`;
     slot.innerHTML = `<span class="key">${i + 1}</span><span>${it ? it.icon : ''}</span>${qty > 0 ? `<span class="qty">${qty}</span>` : ''}`;
     slot.onclick = () => useHotbarSlot(i);
+    slot.addEventListener('dragstart', (e) => {
+      e.dataTransfer.setData('text/plain', itemId);
+      e.dataTransfer.effectAllowed = 'move';
+    });
+    slot.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      slot.classList.add('drag-over');
+    });
+    slot.addEventListener('dragleave', () => slot.classList.remove('drag-over'));
+    slot.addEventListener('drop', (e) => {
+      e.preventDefault();
+      slot.classList.remove('drag-over');
+      const droppedId = e.dataTransfer.getData('text/plain');
+      if (droppedId) assignToBelt(droppedId, i);
+    });
     hb.appendChild(slot);
   });
 }
@@ -1431,6 +1476,7 @@ const panelTitle = document.getElementById('panel-title');
 const panelBody = document.getElementById('panel-body');
 
 document.getElementById('panel-close').onclick = () => {
+  document.body.classList.remove('backpack-open');
   if (activeTab === 'info' && prevTabBeforeInfo) {
     const back = prevTabBeforeInfo;
     prevTabBeforeInfo = null;
