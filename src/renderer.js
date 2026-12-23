@@ -1462,8 +1462,11 @@ export class Renderer {
     const sy = lh / this.viewH;
 
     lctx.globalCompositeOperation = 'source-over';
+    const lit = state.player.lanternOn && (state.player.lanternFuel ?? 100) > 0;
+    const darkTint = alpha > 0.45 ? '14,16,20' : tint;
+    const darkAlpha = alpha > 0.45 ? Math.min(0.95, alpha * 1.45) : alpha;
     lctx.clearRect(0, 0, lw, lh);
-    lctx.fillStyle = `rgba(${tint}, ${alpha.toFixed(3)})`;
+    lctx.fillStyle = `rgba(${darkTint}, ${darkAlpha.toFixed(3)})`;
     lctx.fillRect(0, 0, lw, lh);
 
     // Вырезы тёплого света
@@ -1473,8 +1476,9 @@ export class Renderer {
       const cx = s.x * sx;
       const cy = s.y * sy;
       const r = radTiles * TILE_SIZE * cam.zoom * sx;
-      const g = lctx.createRadialGradient(cx, cy, r * 0.1, cx, cy, r);
+      const g = lctx.createRadialGradient(cx, cy, r * 0.08, cx, cy, r);
       g.addColorStop(0, 'rgba(0,0,0,1)');
+      g.addColorStop(0.55, lit || radTiles > 3 ? 'rgba(0,0,0,0.85)' : 'rgba(0,0,0,0.55)');
       g.addColorStop(1, 'rgba(0,0,0,0)');
       lctx.fillStyle = g;
       lctx.beginPath();
@@ -1484,8 +1488,8 @@ export class Renderer {
 
     punch(54.0, 60.5, 5.8); // костёр
     punch(48.5, 57.5, 4.4); // окна дома
-    punch(58.0, 57.5, 3.8); // плавильня
-    punch(state.player.x, state.player.y, state.player.lanternOn ? 5.2 : 2.3);
+    punch(56.8, 56.8, 3.6); // печь
+    punch(state.player.x, state.player.y, lit ? 5.8 : 2.1);
 
     ctx.drawImage(this.lightCanvas, 0, 0, this.viewW, this.viewH);
   }

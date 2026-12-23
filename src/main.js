@@ -512,8 +512,43 @@ function useHotbarSlot(index) {
       toast(`Съедено: ${item.name}`);
     }
   } else if (itemId === 'lantern') {
-    state.player.lanternOn = !state.player.lanternOn;
-    toast(state.player.lanternOn ? 'Фонарь включён' : 'Фонарь выключен');
+    toggleLantern();
+    return;
+  }
+  updateHud();
+}
+
+function refuelLantern() {
+  const p = state.player;
+  if (!Number.isFinite(p.lanternFuel)) p.lanternFuel = 100;
+  if (p.lanternFuel >= 100) { toast('Фонарь уже полностью заправлен!'); return false; }
+  const fuels = [
+    { id: 'resin', add: 40, name: 'Смола' },
+    { id: 'coal', add: 35, name: 'Уголь' },
+    { id: 'spore', add: 100, name: 'Светящаяся спора' },
+  ];
+  for (const f of fuels) {
+    if (countTotal(state, f.id) > 0 && consumeFromTotal(state, { [f.id]: 1 })) {
+      p.lanternFuel = Math.min(100, p.lanternFuel + f.add);
+      toast(`Фонарь заправлен: ${f.name} (+${f.add}% → ${Math.round(p.lanternFuel)}%)`);
+      updateHud();
+      return true;
+    }
+  }
+  toast('Нет топлива! Нужна Смола, Уголь или Светящаяся спора.');
+  return false;
+}
+
+function toggleLantern() {
+  const p = state.player;
+  if (!Number.isFinite(p.lanternFuel)) p.lanternFuel = 100;
+  if (!p.lanternOn) {
+    if (p.lanternFuel <= 0 && !refuelLantern()) return;
+    p.lanternOn = true;
+    toast(`Фонарь включён (заряд ${Math.round(p.lanternFuel)}%)`);
+  } else {
+    p.lanternOn = false;
+    toast('Фонарь выключен');
   }
   updateHud();
 }
@@ -1658,12 +1693,18 @@ function updateHud() {
   state.hotbar.forEach((itemId, i) => {
     const it = ITEMS[itemId];
     const qty = countInInventory(state, itemId);
-    const lanternActive = itemId === 'lantern' && state.player.lanternOn;
+    const lanternActive = itemId === 'lantern' && state.player.lanternOn && (state.player.lanternFuel ?? 100) > 0;
+    const fuelPct = Math.round(state.player.lanternFuel ?? 100);
     const slot = document.createElement('div');
     slot.className = `hotbar-slot ${qty > 0 ? 'has-item' : 'empty'} ${i === state.selectedHotbar ? 'active' : ''} ${lanternActive ? 'lantern-on' : ''}`;
     slot.draggable = true;
-    if (it) slot.title = qty > 0 ? `${it.name} ×${qty} (на поясе, клавиша ${i + 1})` : `${it.name} (нет в рюкзаке)`;
-    slot.innerHTML = `<span class="key">${i + 1}</span><span>${it ? it.icon : ''}</span>${qty > 0 ? `<span class="qty">${qty}</span>` : ''}`;
+    if (it) slot.title = itemId === 'lantern'
+      ? `Фонарь (${fuelPct}% заряда, клавиша ${i + 1})`
+      : qty > 0 ? `${it.name} ×${qty} (на поясе, клавиша ${i + 1})` : `${it.name} (нет в рюкзаке)`;
+    const badge = itemId === 'lantern'
+      ? `<span class="qty" style="font-size:8px;">${fuelPct}%</span>`
+      : (qty > 0 ? `<span class="qty">${qty}</span>` : '');
+    slot.innerHTML = `<span class="key">${i + 1}</span><span>${it ? it.icon : ''}</span>${badge}`;
     slot.onclick = () => useHotbarSlot(i);
     slot.addEventListener('dragstart', (e) => {
       e.dataTransfer.setData('text/plain', itemId);
@@ -2459,11 +2500,23 @@ function update(dt) {
       updateHud();
     }
   } else if (isNightTime) {
-    const nightDrain = isInsideSafeZone(p.x, p.y) ? 0.6 : (getCurrentBiomeId() === 'swamp' && !p.lanternOn ? 3.2 : 1.4);
+    const isLit = p.lanternOn && (p.lanternFuel ?? 100) > 0;
+    if (isLit) {
+      p.lanternFuel = Math.max(0, (p.lanternFuel ?? 100) - dt * 0.5);
+      if (p.lanternFuel <= 0) {
+        p.lanternOn = false;
+        toast('Фонарь погас! Заправьте его смолой, углём или спорой.');
+      }
+    }
+    const nightDrain = isInsideSafeZone(p.x, p.y) ? 0.6 : (getCurrentBiomeId() === 'swamp' && !isLit ? 3.2 : (isLit ? 0.8 : 1.4));
     p.energy = Math.max(0, p.energy - dt * nightDrain);
   } else if (isInsideSafeZone(p.x, p.y)) {
+    if (p.lanternOn) {
+      p.lanternOn = false;
+      toast('Рассвет: фонарь выключен, топливо сбережено.');
+    }
     p.energy = Math.min(p.maxEnergy, p.energy + dt * 2.5);
-  } else if (getCurrentBiomeId() === 'swamp' && !p.lanternOn) {
+  } else if (getCurrentBiomeId() === 'swamp' && !(p.lanternOn && (p.lanternFuel ?? 100) > 0)) {
     p.energy = Math.max(0, p.energy - dt * 2.5);
   }
 

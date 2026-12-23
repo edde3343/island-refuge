@@ -21,6 +21,7 @@ export function createInitialState() {
       energy: 100,
       maxEnergy: 100,
       lanternOn: false,
+      lanternFuel: 100,
       hasArmor: false,
       armorEquipped: false,
       mineAnim: 0,
@@ -290,6 +291,7 @@ export function loadState() {
       maxHp: num(pIn.maxHp, base.player.maxHp, 1, 999),
       energy: num(pIn.energy, base.player.energy, 0, 999),
       maxEnergy: num(pIn.maxEnergy, base.player.maxEnergy, 1, 999),
+      lanternFuel: num(pIn.lanternFuel, 100, 0, 100),
     };
     const merged = {
       ...base,
