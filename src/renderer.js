@@ -816,6 +816,48 @@ export class Renderer {
 
       ctx.restore();
       this.drawLabel(ctx, `${st.name} [E]`, x, y - 62 * z, z);
+    } else if (
+      st.type === 'station_smelter' ||
+      st.type === 'station_loom' ||
+      st.type === 'station_kitchen' ||
+      st.type === 'station_engineering' ||
+      st.type === 'station_lab'
+    ) {
+      const colors = {
+        station_smelter: { body: '#6e5246', roof: '#c45b2d', icon: '⚒️' },
+        station_loom: { body: '#a87c4f', roof: '#8d5b9c', icon: '🧵' },
+        station_kitchen: { body: '#b88b5a', roof: '#3f8245', icon: '🍲' },
+        station_engineering: { body: '#636d78', roof: '#d49a2a', icon: '⚙️' },
+        station_lab: { body: '#dce3e8', roof: '#2d7a9c', icon: '🔬' },
+      };
+      const c = colors[st.type];
+      this.drawShadow(ctx, x, y + 6 * z, 28 * z, 11 * z);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.strokeStyle = '#2c1d13';
+      ctx.lineWidth = 2.2;
+      // Base platform
+      ctx.fillStyle = c.body;
+      ctx.beginPath();
+      ctx.roundRect(-22 * z, -28 * z, 44 * z, 30 * z, 6 * z);
+      ctx.fill();
+      ctx.stroke();
+      // Pitched roof / canopy
+      ctx.fillStyle = c.roof;
+      ctx.beginPath();
+      ctx.moveTo(-26 * z, -26 * z);
+      ctx.lineTo(0, -44 * z);
+      ctx.lineTo(26 * z, -26 * z);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Station icon badge
+      ctx.font = `${Math.round(18 * z)}px system-ui`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(c.icon, 0, -13 * z);
+      ctx.restore();
+      this.drawLabel(ctx, `${st.name} [E]`, x, y - 50 * z, z);
     }
   }
 

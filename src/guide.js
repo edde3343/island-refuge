@@ -23,7 +23,8 @@ export function createGuide(state, world) {
           if (s) return s;
         }
       }
-      return at(r.station === 'smelter' || r.station === 'kiln' ? 'smelter' : 'workbench', `Сделай «${name}»: вкладка «${st.name}»`);
+      const targetId = r.station === 'hand' ? 'workbench' : r.station;
+      return at(targetId, `Сделай «${name}»: «${st.name}»`);
     }
     if (id === 'fish') return at('pier', 'Поймай рыбу на причале');
     if (id === 'herb') return at('garden1', 'Собери травы на грядке');
@@ -45,8 +46,26 @@ export function createGuide(state, world) {
     return get(id, 1, depth);
   }
 
+  function guideOutpost(o) {
+    const op = state.outposts[o.id];
+    if (op.guardiansLeft > 0) return { x: o.x, y: o.y, text: `Стражи: «${o.name}»` };
+    const req = op.level === 0 ? o.cost : (op.level < 3 ? o.upgradeCost : null);
+    if (!req) return null;
+    for (const [k, v] of Object.entries(req)) { const s = get(k, v); if (s) return s; }
+    return { x: o.x, y: o.y, text: op.level === 0 ? `Построй «${o.name}»` : `Улучши «${o.name}»` };
+  }
+
   function next(i, q) {
     if (state.player.energy < 5) return at('campfire', 'Нет сил: отдохни у костра');
+    // Пользовательская цель («Вести сюда» из аванпоста или дома)
+    if (state.trackedGoal) {
+      if (state.trackedGoal.type === 'outpost') {
+        const o = OUTPOSTS.find(x => x.id === state.trackedGoal.id);
+        const res = o ? guideOutpost(o) : null;
+        if (res) return res;
+        state.trackedGoal = null;
+      }
+    }
     if (i < 2) { const n = nearest(world.nodes.filter(n => n.respawnTimer <= 0 && n.tier <= 1)); return { x: n.x, y: n.y, text: `Подойди: ${n.name}. Жми действие` }; }
     if (i === 2) return at('pier', 'Иди к причалу и лови рыбу');
     if (i === 3) return at('campfire', 'Отдохни у костра');
@@ -55,9 +74,7 @@ export function createGuide(state, world) {
     if (q.tool) return tool(q.tool);
     if (q.outpost) {
       const o = OUTPOSTS.find(o => state.outposts[o.id].level === 0) || OUTPOSTS[0];
-      if (state.outposts[o.id].guardiansLeft > 0) return { x: o.x, y: o.y, text: 'Победи стражей аванпоста' };
-      for (const [k, v] of Object.entries(o.cost)) { const s = get(k, v); if (s) return s; }
-      return { x: o.x, y: o.y, text: 'Построй аванпост' };
+      return guideOutpost(o) || { x: o.x, y: o.y, text: 'Построй аванпост' };
     }
     for (const [k, v] of Object.entries(q.need || {})) { const s = get(k, v); if (s) return s; }
     if (q.furn && state.furniture.length < q.furn) return at(state.coins < 40 ? 'trader' : 'house', state.coins >= 40 ? 'В доме купи уютную вещь' : 'Нужно 40 монет: сдай заказ или продай лишнее');
@@ -66,7 +83,7 @@ export function createGuide(state, world) {
 
   let shown = '';
   return function update(i, q, renderer, cam) {
-    const t = q ? next(i, q) : null;
+    const t = (q || state.trackedGoal) ? next(i, q || {}) : null;
     arrow.style.display = t ? 'block' : 'none';
     const text = t ? `👉 ${t.text}` : '';
     if (text !== shown) line.textContent = shown = text;

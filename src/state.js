@@ -68,18 +68,19 @@ export function createInitialState() {
     fishCaught: 0,
     storageOpened: false,
     unlockedTech: [],
+    trackedGoal: null,
   };
 }
 
 export function pickDailyOrders(daySeed, houseLevel = 1) {
-  // Заказы по силам игроку; награда в 1,6 раза выгоднее продажи в лавке
+  // Награда за заказы снижена в ~2.7 раза (0.6× базовой ценности)
   const tiers = ['Простой', 'Средний', 'Сложный'].slice(0, houseLevel);
   const pool = ORDER_TEMPLATES.filter(t => tiers.includes(t.tier));
   const out = [];
   for (let i = 0; i < 3; i++) {
     const t = pool[(daySeed * 3 + i) % pool.length];
     const worth = Object.entries(t.need).reduce((sum, [id, q]) => sum + ITEMS[id].value * q, 0);
-    out.push({ ...t, rewardCoins: Math.ceil(worth * 1.6), uid: `${t.id}_d${daySeed}_${i}`, done: false });
+    out.push({ ...t, rewardCoins: Math.max(4, Math.ceil(worth * 0.6)), uid: `${t.id}_d${daySeed}_${i}`, done: false });
   }
   return out;
 }

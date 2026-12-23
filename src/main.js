@@ -487,8 +487,13 @@ function performInteract() {
     state.storageOpened = true;
     openTab('storage', true);
   } else if (near.interact === 'craft') {
-    if (near.id === 'workbench') activeStation = 'workbench';
-    else if (near.id === 'smelter') activeStation = 'kiln';
+    const targetSt = near.station || (near.id === 'workbench' ? 'workbench' : 'kiln');
+    const stDef = STATIONS.find(s => s.id === targetSt);
+    if (stDef && state.houseLevel < stDef.houseReq) {
+      toast(`«${stDef.name}» откроется на Доме Ур. ${stDef.houseReq}!`);
+      return;
+    }
+    activeStation = targetSt;
     openTab('craft', true);
   } else if (near.interact === 'market' || near.interact === 'ferryman') {
     openTab('market', true);
@@ -1628,7 +1633,7 @@ function renderTab() {
     });
   } else if (activeTab === 'craft') {
     panelTitle.textContent = '⚒️ Очередь крафта (до 4)';
-    const stBtns = STATIONS.map(st => {
+    const stBtns = STATIONS.filter(st => st.id === activeStation || st.id === 'hand').map(st => {
       const locked = state.houseLevel < st.houseReq;
       return `<button class="btn ${activeStation === st.id ? 'gold' : ''}" data-station="${st.id}" ${locked ? 'disabled' : ''}>${st.icon} ${st.name}${locked ? ` (Дом ${st.houseReq})` : ''}</button>`;
     }).join('');
@@ -1816,21 +1821,43 @@ function renderTab() {
       const dist = Math.round(Math.hypot(o.x - state.player.x, o.y - state.player.y));
       const rateSec = op.level === 3 ? 30 : op.level === 2 ? 45 : 60;
       const cap = 30 * Math.max(1, op.level);
+      const isTracked = state.trackedGoal && state.trackedGoal.type === 'outpost' && state.trackedGoal.id === o.id;
+      const trackBtn = op.level < 3
+        ? `<button class="btn ${isTracked ? 'gold' : ''}" data-track-op="${o.id}">${isTracked ? '✕ Не вести' : '🧭 Вести сюда'}</button>`
+        : '';
       return `<div class="card">
         <div class="card-title">${o.name}</div>
         <div class="card-sub">Добыча: ${resIt.icon} ${resIt.name} · Дистанция: ${dist} м</div>
         <div class="card-sub">Стражи: ${op.guardiansLeft} · Уровень: ${op.level}/3</div>
         ${op.level === 0
           ? `<div class="card-sub">Постройка: ${formatCost(o.cost)}</div>
-             <button class="btn green" data-build-op="${o.id}" ${op.guardiansLeft > 0 || !canAfford(o.cost) ? 'disabled' : ''}>Построить</button>`
+             <div class="row">
+               <button class="btn green" data-build-op="${o.id}" ${op.guardiansLeft > 0 || !canAfford(o.cost) ? 'disabled' : ''}>Построить</button>
+               ${trackBtn}
+             </div>`
           : `<div class="card-sub">Буфер: <b>${op.buffer} / ${cap} шт.</b> · 1 шт. / ${rateSec}с</div>
              ${op.level < 3 ? `<div class="card-sub">Апгрейд: ${formatCost(o.upgradeCost)}</div>` : ''}
              <div class="row">
                <button class="btn gold" data-collect-op="${o.id}" ${op.buffer <= 0 ? 'disabled' : ''}>Забрать на склад</button>
                ${op.level < 3 ? `<button class="btn" data-up-op="${o.id}" ${canAfford(o.upgradeCost) ? '' : 'disabled'}>Апгрейд</button>` : ''}
+               ${trackBtn}
              </div>`}
       </div>`;
     }).join('')}</div>`;
+    panelBody.querySelectorAll('[data-track-op]').forEach(btn => {
+      btn.onclick = () => {
+        const id = btn.dataset.trackOp;
+        const o = OUTPOSTS.find(x => x.id === id);
+        if (state.trackedGoal && state.trackedGoal.type === 'outpost' && state.trackedGoal.id === id) {
+          state.trackedGoal = null;
+          toast('Стрелка снова ведёт по основному квесту.');
+        } else {
+          state.trackedGoal = { type: 'outpost', id };
+          toast(`Стрелка ведёт к аванпосту «${o ? o.name : id}»!`);
+        }
+        renderTab();
+      };
+    });
     panelBody.querySelectorAll('[data-build-op]').forEach(btn => {
       btn.onclick = () => {
         const o = OUTPOSTS.find(x => x.id === btn.dataset.buildOp);
