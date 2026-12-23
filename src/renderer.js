@@ -601,7 +601,13 @@ export class Renderer {
         if (this.spr.boat.ready) {
           const bh = 74 * z;
           const bw = bh * (this.spr.boat.width / this.spr.boat.height);
-          ctx.drawImage(this.spr.boat, x + 20 * z - bw * 0.35, y + 18 * z - bh * 0.4, bw, bh);
+          const boatBob = Math.sin(this.time * 2.1) * 2.5 * z;
+          const boatTilt = Math.sin(this.time * 1.4 + 0.6) * 0.035;
+          ctx.save();
+          ctx.translate(x + 20 * z, y + 18 * z + boatBob);
+          ctx.rotate(boatTilt);
+          ctx.drawImage(this.spr.boat, -bw * 0.35, -bh * 0.4, bw, bh);
+          ctx.restore();
         }
         this.drawLabel(ctx, 'Причал (рыба) [E]', x, y - ph * 0.48, z);
         return;
@@ -612,44 +618,294 @@ export class Renderer {
       ctx.fillRect(x - 42 * z, y - 18 * z, 84 * z, 36 * z);
       ctx.strokeRect(x - 42 * z, y - 18 * z, 84 * z, 36 * z);
       // Лодка рядом
+      const boatBob = Math.sin(this.time * 2.1) * 2.5 * z;
       ctx.fillStyle = '#6e4223';
       ctx.beginPath();
-      ctx.ellipse(x + 28 * z, y + 32 * z, 28 * z, 11 * z, 0.2, 0, Math.PI * 2);
+      ctx.ellipse(x + 28 * z, y + 32 * z + boatBob, 28 * z, 11 * z, 0.2, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
       this.drawLabel(ctx, 'Причал (рыба) [E]', x, y - 26 * z, z);
-    } else if (st.type === 'npc_trader' || st.type === 'npc_ferryman') {
-      this.drawShadow(ctx, x, y + 3 * z, 14 * z, 6 * z);
-      ctx.fillStyle = st.type === 'npc_trader' ? '#c28b42' : '#3a6f82';
+    } else if (st.type === 'npc_trader') {
+      const breathe = Math.sin(this.time * 2.6 + x * 0.05) * 1.2 * z;
+      this.drawShadow(ctx, x, y + 3 * z, 15 * z, 6.5 * z);
+      ctx.save();
+      ctx.translate(x, y);
       ctx.strokeStyle = '#2c1d13';
       ctx.lineWidth = 2;
+
+      // Сапоги
+      ctx.fillStyle = '#4f2e18';
       ctx.beginPath();
-      ctx.roundRect(x - 10 * z, y - 34 * z, 20 * z, 34 * z, 6 * z);
+      ctx.roundRect(-8 * z, -7 * z, 6 * z, 8 * z, 2 * z);
+      ctx.roundRect(2 * z, -7 * z, 6 * z, 8 * z, 2 * z);
       ctx.fill();
       ctx.stroke();
+
+      // Тело / туника торговца
+      ctx.fillStyle = '#c28b42';
+      ctx.beginPath();
+      ctx.roundRect(-11 * z, -33 * z + breathe, 22 * z, 28 * z - breathe, 6 * z);
+      ctx.fill();
+      ctx.stroke();
+
+      // Светлый фартук
+      ctx.fillStyle = '#efe2c6';
+      ctx.beginPath();
+      ctx.roundRect(-7 * z, -24 * z + breathe, 14 * z, 19 * z - breathe, 3 * z);
+      ctx.fill();
+      ctx.stroke();
+
+      // Пояс и мешочек с монетами
+      ctx.fillStyle = '#5e3a20';
+      ctx.fillRect(-10.5 * z, -24 * z + breathe, 21 * z, 4 * z);
+      ctx.strokeRect(-10.5 * z, -24 * z + breathe, 21 * z, 4 * z);
+      ctx.fillStyle = '#e6b84c';
+      ctx.beginPath();
+      ctx.arc(8 * z, -17 * z + breathe, 4.5 * z, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Красный шарф
+      ctx.fillStyle = '#b84637';
+      ctx.beginPath();
+      ctx.roundRect(-9 * z, -34 * z + breathe, 18 * z, 6 * z, 3 * z);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(4 * z, -29 * z + breathe);
+      ctx.lineTo(9 * z, -20 * z + breathe);
+      ctx.lineTo(5 * z, -19 * z + breathe);
+      ctx.lineTo(1 * z, -28 * z + breathe);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Голова
       ctx.fillStyle = '#f2c6a0';
       ctx.beginPath();
-      ctx.arc(x, y - 40 * z, 9 * z, 0, Math.PI * 2);
+      ctx.arc(0, -40 * z + breathe, 9 * z, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-      this.drawLabel(ctx, `${st.name} [E]`, x, y - 55 * z, z);
+
+      // Глаза и румянец
+      ctx.fillStyle = '#2c1d13';
+      ctx.beginPath();
+      ctx.arc(-3 * z, -40.5 * z + breathe, 1.3 * z, 0, Math.PI * 2);
+      ctx.arc(3 * z, -40.5 * z + breathe, 1.3 * z, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(214, 96, 77, 0.45)';
+      ctx.beginPath();
+      ctx.arc(-5.5 * z, -38 * z + breathe, 1.8 * z, 0, Math.PI * 2);
+      ctx.arc(5.5 * z, -38 * z + breathe, 1.8 * z, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Соломенная шляпа
+      ctx.fillStyle = '#dfc27c';
+      ctx.beginPath();
+      ctx.ellipse(0, -46.5 * z + breathe, 15 * z, 4.5 * z, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, -47 * z + breathe, 8.5 * z, Math.PI, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#b84637';
+      ctx.fillRect(-8 * z, -49 * z + breathe, 16 * z, 2.5 * z);
+
+      ctx.restore();
+      this.drawLabel(ctx, `${st.name} [E]`, x, y - 62 * z, z);
+    } else if (st.type === 'npc_ferryman') {
+      const breathe = Math.sin(this.time * 2.2 + 1.3) * 1.2 * z;
+      this.drawShadow(ctx, x, y + 3 * z, 15 * z, 6.5 * z);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.strokeStyle = '#2c1d13';
+      ctx.lineWidth = 2;
+
+      // Весло за спиной
+      ctx.save();
+      ctx.translate(12 * z, -12 * z + breathe);
+      ctx.rotate(0.22);
+      ctx.fillStyle = '#8f5934';
+      ctx.fillRect(-2 * z, -44 * z, 4 * z, 52 * z);
+      ctx.strokeRect(-2 * z, -44 * z, 4 * z, 52 * z);
+      ctx.fillStyle = '#a86e42';
+      ctx.beginPath();
+      ctx.roundRect(-5 * z, -52 * z, 10 * z, 16 * z, 4 * z);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      // Сапоги
+      ctx.fillStyle = '#362316';
+      ctx.beginPath();
+      ctx.roundRect(-8 * z, -7 * z, 6 * z, 8 * z, 2 * z);
+      ctx.roundRect(2 * z, -7 * z, 6 * z, 8 * z, 2 * z);
+      ctx.fill();
+      ctx.stroke();
+
+      // Полосатый тельник
+      ctx.fillStyle = '#efe7d6';
+      ctx.beginPath();
+      ctx.roundRect(-11 * z, -33 * z + breathe, 22 * z, 28 * z - breathe, 6 * z);
+      ctx.fill();
+      ctx.save();
+      ctx.clip();
+      ctx.fillStyle = '#326375';
+      for (let i = 0; i < 4; i++) {
+        ctx.fillRect(-12 * z, (-29 + i * 6.5) * z + breathe, 24 * z, 3.2 * z);
+      }
+      ctx.restore();
+      ctx.beginPath();
+      ctx.roundRect(-11 * z, -33 * z + breathe, 22 * z, 28 * z - breathe, 6 * z);
+      ctx.stroke();
+
+      // Жилет
+      ctx.fillStyle = '#2d4e5c';
+      ctx.beginPath();
+      ctx.roundRect(-11 * z, -33 * z + breathe, 5 * z, 22 * z - breathe, 2 * z);
+      ctx.roundRect(6 * z, -33 * z + breathe, 5 * z, 22 * z - breathe, 2 * z);
+      ctx.fill();
+      ctx.stroke();
+
+      // Фонарик в левой руке
+      ctx.fillStyle = '#ffe07d';
+      ctx.beginPath();
+      ctx.arc(-13 * z, -18 * z + breathe, 4.5 * z, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255, 224, 125, 0.28)';
+      ctx.beginPath();
+      ctx.arc(-13 * z, -18 * z + breathe, 9 * z, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Голова + борода
+      ctx.fillStyle = '#e8ba92';
+      ctx.beginPath();
+      ctx.arc(0, -40 * z + breathe, 9 * z, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#756657';
+      ctx.beginPath();
+      ctx.arc(0, -37 * z + breathe, 7.5 * z, 0.15, Math.PI - 0.15);
+      ctx.fill();
+      ctx.stroke();
+
+      // Глаза
+      ctx.fillStyle = '#2c1d13';
+      ctx.beginPath();
+      ctx.arc(-3 * z, -41.5 * z + breathe, 1.3 * z, 0, Math.PI * 2);
+      ctx.arc(3 * z, -41.5 * z + breathe, 1.3 * z, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Капитанская фуражка
+      ctx.fillStyle = '#2d4e5c';
+      ctx.beginPath();
+      ctx.roundRect(-10 * z, -52 * z + breathe, 20 * z, 8 * z, 4 * z);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#2c1d13';
+      ctx.beginPath();
+      ctx.ellipse(0, -45 * z + breathe, 11 * z, 2.8 * z, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#f0b940';
+      ctx.beginPath();
+      ctx.arc(0, -49 * z + breathe, 1.8 * z, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+      this.drawLabel(ctx, `${st.name} [E]`, x, y - 62 * z, z);
     }
   }
 
   drawOutpost(ctx, o, x, y, z, state) {
     const op = state.outposts[o.id];
-    this.drawShadow(ctx, x, y + 8 * z, 38 * z, 14 * z);
-    ctx.fillStyle = op.level > 0 ? '#3f8245' : '#8a7a68';
+    const built = op.level > 0;
+    const wave = Math.sin(this.time * 4 + x * 0.03) * 2.5 * z;
+    this.drawShadow(ctx, x, y + 8 * z, 44 * z, 15 * z);
+
+    ctx.save();
+    ctx.translate(x, y);
     ctx.strokeStyle = '#2c1d13';
-    ctx.lineWidth = 2.5;
-    ctx.fillRect(x - 30 * z, y - 38 * z, 60 * z, 40 * z);
-    ctx.strokeRect(x - 30 * z, y - 38 * z, 60 * z, 40 * z);
+    ctx.lineWidth = 2.2;
+
+    // Деревянный настил / платформа
+    ctx.fillStyle = built ? '#8f5e35' : '#7b7063';
+    ctx.beginPath();
+    ctx.roundRect(-34 * z, -8 * z, 68 * z, 16 * z, 4 * z);
+    ctx.fill();
+    ctx.stroke();
+
+    // Угловые столбы
+    ctx.fillStyle = built ? '#6b4226' : '#63594f';
+    ctx.fillRect(-30 * z, -44 * z, 6 * z, 40 * z);
+    ctx.strokeRect(-30 * z, -44 * z, 6 * z, 40 * z);
+    ctx.fillRect(24 * z, -44 * z, 6 * z, 40 * z);
+    ctx.strokeRect(24 * z, -44 * z, 6 * z, 40 * z);
+
+    // Перила
+    ctx.fillStyle = built ? '#9c6639' : '#7e7368';
+    ctx.fillRect(-24 * z, -18 * z, 48 * z, 5 * z);
+    ctx.strokeRect(-24 * z, -18 * z, 48 * z, 5 * z);
+
+    // Стопка ящиков внутри заставы
+    ctx.fillStyle = built ? '#b87d44' : '#8a7e70';
+    ctx.fillRect(-19 * z, -24 * z, 15 * z, 16 * z);
+    ctx.strokeRect(-19 * z, -24 * z, 15 * z, 16 * z);
+    ctx.fillStyle = built ? '#a46b38' : '#7a6f62';
+    ctx.fillRect(5 * z, -21 * z, 14 * z, 13 * z);
+    ctx.strokeRect(5 * z, -21 * z, 14 * z, 13 * z);
+
+    // Двускатная крыша
+    ctx.fillStyle = built ? (op.level >= 3 ? '#c99335' : '#3f8245') : '#6e655c';
+    ctx.beginPath();
+    ctx.moveTo(-40 * z, -40 * z);
+    ctx.lineTo(0, -64 * z);
+    ctx.lineTo(40 * z, -40 * z);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Полосатый гребень крыши
+    ctx.fillStyle = built ? (op.level >= 3 ? '#ffe07d' : '#56a15c') : '#82776c';
+    ctx.beginPath();
+    ctx.moveTo(-24 * z, -40 * z);
+    ctx.lineTo(0, -56 * z);
+    ctx.lineTo(24 * z, -40 * z);
+    ctx.closePath();
+    ctx.fill();
+
+    // Флагшток и знамя уровня
+    ctx.fillStyle = '#4f2e18';
+    ctx.fillRect(14 * z, -80 * z, 3.5 * z, 28 * z);
+    ctx.strokeRect(14 * z, -80 * z, 3.5 * z, 28 * z);
+    ctx.fillStyle = built ? (op.level >= 3 ? '#f0b940' : op.level === 2 ? '#52b869' : '#3f8245') : '#8c847a';
+    ctx.beginPath();
+    ctx.moveTo(17.5 * z, -79 * z);
+    ctx.quadraticCurveTo(28 * z, -82 * z + wave, 36 * z, -73 * z + wave * 0.6);
+    ctx.quadraticCurveTo(27 * z, -65 * z + wave, 17.5 * z, -67 * z);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Индикаторы уровня (точки-пипы) на крыше
+    for (let i = 0; i < 3; i++) {
+      ctx.fillStyle = i < op.level ? '#ffe07d' : 'rgba(44,29,19,0.45)';
+      ctx.beginPath();
+      ctx.arc((-10 + i * 10) * z, -46 * z, 3 * z, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    ctx.restore();
+
     const label = op.level > 0
       ? `${o.name} Ур.${op.level} (${op.buffer})`
       : op.guardiansLeft > 0
         ? `${o.name} (стражи: ${op.guardiansLeft})`
         : `${o.name} [E]`;
-    this.drawLabel(ctx, label, x, y - 48 * z, z);
+    this.drawLabel(ctx, label, x, y - 88 * z, z);
   }
 
   drawNode(ctx, n, x, y, z) {
@@ -725,78 +981,417 @@ export class Renderer {
         ctx.drawImage(nodeSpr, ox - w * 0.5, y - h + 12 * z, w, h);
         return;
       }
-      // Камни, руды, металлолом, споры, ракушки
-      const colors = {
-        rock: '#8f8b81',
-        copper: '#858077',
-        iron: '#6e737b',
-        coal: '#3f3f44',
-        gold: '#807a6e',
-        relic: '#51697c',
-        clay: '#9e6b4a',
-        spore: '#5a8f7a',
-        scrap: '#6a6663',
-        crate: '#9c6639',
-        battery: '#4b6b5c',
-        sample: '#4e7f99',
-        shell: '#f2e4c9',
-        mushroom: '#b85042',
-      };
       this.drawShadow(ctx, x, y + 2 * z, 16 * z, 7 * z);
-      ctx.fillStyle = colors[n.type] || '#8f8b81';
+      ctx.save();
+      ctx.translate(ox, y);
       ctx.strokeStyle = '#2c1d13';
       ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(ox - 16 * z, y);
-      ctx.lineTo(ox - 11 * z, y - 18 * z);
-      ctx.lineTo(ox + 3 * z, y - 22 * z);
-      ctx.lineTo(ox + 16 * z, y - 10 * z);
-      ctx.lineTo(ox + 14 * z, y + 2 * z);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
 
-      // Прожилки руды
-      if (['copper', 'iron', 'gold', 'relic', 'spore'].includes(n.type)) {
-        ctx.fillStyle = n.type === 'copper' ? '#e88b3a'
-          : n.type === 'gold' ? '#ffd24d'
-            : n.type === 'relic' ? '#5ed3f3'
-              : n.type === 'spore' ? '#9cffb0'
-                : '#cfd6de';
+      if (n.type === 'copper') {
+        ctx.fillStyle = '#7e756d';
         ctx.beginPath();
-        ctx.arc(ox - 4 * z, y - 10 * z, 3.5 * z, 0, Math.PI * 2);
-        ctx.arc(ox + 5 * z, y - 6 * z, 3 * z, 0, Math.PI * 2);
+        ctx.moveTo(-16 * z, 0);
+        ctx.lineTo(-12 * z, -18 * z);
+        ctx.lineTo(2 * z, -24 * z);
+        ctx.lineTo(15 * z, -12 * z);
+        ctx.lineTo(14 * z, 2 * z);
+        ctx.closePath();
         ctx.fill();
+        ctx.stroke();
+        // Медные самородки
+        ctx.fillStyle = '#e07a32';
+        ctx.beginPath();
+        ctx.moveTo(-9 * z, -6 * z);
+        ctx.lineTo(-4 * z, -15 * z);
+        ctx.lineTo(2 * z, -11 * z);
+        ctx.lineTo(-2 * z, -4 * z);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#f2a154';
+        ctx.beginPath();
+        ctx.arc(6 * z, -7 * z, 4 * z, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else if (n.type === 'relic') {
+        // Древний рунный камень с голубым сиянием
+        const glow = 0.25 + Math.sin(this.time * 3 + x * 0.05) * 0.1;
+        ctx.fillStyle = `rgba(94, 211, 243, ${glow})`;
+        ctx.beginPath();
+        ctx.ellipse(0, -14 * z, 19 * z, 18 * z, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#51697c';
+        ctx.beginPath();
+        ctx.moveTo(-11 * z, 2 * z);
+        ctx.lineTo(-8 * z, -24 * z);
+        ctx.lineTo(0, -30 * z);
+        ctx.lineTo(9 * z, -23 * z);
+        ctx.lineTo(11 * z, 2 * z);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Руна
+        ctx.strokeStyle = '#7de3ff';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(0, -21 * z);
+        ctx.lineTo(-4 * z, -12 * z);
+        ctx.lineTo(4 * z, -12 * z);
+        ctx.closePath();
+        ctx.stroke();
+      } else if (n.type === 'clay') {
+        // Глиняный ком / пласт
+        ctx.fillStyle = '#a86c48';
+        ctx.beginPath();
+        ctx.ellipse(-5 * z, -4 * z, 11 * z, 7 * z, -0.15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#c48358';
+        ctx.beginPath();
+        ctx.ellipse(6 * z, -6 * z, 10 * z, 8 * z, 0.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#b5744c';
+        ctx.beginPath();
+        ctx.ellipse(0, -11 * z, 9 * z, 6 * z, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else if (n.type === 'spore') {
+        // Светящийся пучок спор
+        const pulse = 0.22 + Math.sin(this.time * 4 + x * 0.08) * 0.1;
+        ctx.fillStyle = `rgba(156, 255, 176, ${pulse})`;
+        ctx.beginPath();
+        ctx.arc(0, -12 * z, 18 * z, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#3f6e5c';
+        ctx.beginPath();
+        ctx.ellipse(0, -2 * z, 12 * z, 5 * z, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        const dots = [[-6, -10, 4.5], [0, -16, 5.5], [7, -11, 4], [2, -8, 3.2]];
+        for (const [dx, dy, dr] of dots) {
+          ctx.fillStyle = '#9cffb0';
+          ctx.beginPath();
+          ctx.arc(dx * z, dy * z, dr * z, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+      } else if (n.type === 'crate') {
+        // Окованный деревянный ящик
+        ctx.fillStyle = '#a86b3a';
+        ctx.beginPath();
+        ctx.roundRect(-13 * z, -20 * z, 26 * z, 22 * z, 3 * z);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#c2834c';
+        ctx.fillRect(-13 * z, -20 * z, 26 * z, 6 * z);
+        ctx.strokeRect(-13 * z, -20 * z, 26 * z, 6 * z);
+        // Диагональная рейка и ремни
+        ctx.strokeStyle = '#4f2e18';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(-11 * z, -12 * z);
+        ctx.lineTo(11 * z, 0);
+        ctx.stroke();
+        ctx.fillStyle = '#5c5852';
+        ctx.fillRect(-13 * z, -15 * z, 26 * z, 2.5 * z);
+        ctx.fillRect(-13 * z, -3 * z, 26 * z, 2.5 * z);
+      } else if (n.type === 'battery') {
+        // Аккумулятор с клеммами
+        ctx.fillStyle = '#46695a';
+        ctx.beginPath();
+        ctx.roundRect(-10 * z, -21 * z, 20 * z, 23 * z, 3 * z);
+        ctx.fill();
+        ctx.stroke();
+        // Клеммы
+        ctx.fillStyle = '#cfd6de';
+        ctx.fillRect(-7 * z, -25 * z, 5 * z, 4 * z);
+        ctx.strokeRect(-7 * z, -25 * z, 5 * z, 4 * z);
+        ctx.fillRect(2 * z, -25 * z, 5 * z, 4 * z);
+        ctx.strokeRect(2 * z, -25 * z, 5 * z, 4 * z);
+        // Индикатор заряда
+        ctx.fillStyle = '#ffe07d';
+        ctx.beginPath();
+        ctx.roundRect(-5 * z, -15 * z, 10 * z, 11 * z, 2 * z);
+        ctx.fill();
+        ctx.stroke();
+      } else if (n.type === 'sample') {
+        // Стеклянная колба с образцом
+        ctx.fillStyle = 'rgba(198, 238, 250, 0.85)';
+        ctx.beginPath();
+        ctx.roundRect(-7 * z, -22 * z, 14 * z, 22 * z, 6 * z);
+        ctx.fill();
+        ctx.stroke();
+        // Жидкость внутри
+        ctx.fillStyle = '#3fb8d6';
+        ctx.beginPath();
+        ctx.roundRect(-5.5 * z, -12 * z, 11 * z, 10.5 * z, 4 * z);
+        ctx.fill();
+        // Пробка
+        ctx.fillStyle = '#9c6639';
+        ctx.fillRect(-6 * z, -26 * z, 12 * z, 5 * z);
+        ctx.strokeRect(-6 * z, -26 * z, 12 * z, 5 * z);
+        // Блик
+        ctx.fillStyle = 'rgba(255,255,255,0.65)';
+        ctx.fillRect(-4 * z, -19 * z, 2 * z, 7 * z);
+      } else if (n.type === 'shell') {
+        // Спиральная ракушка
+        ctx.fillStyle = '#f2e4c9';
+        ctx.beginPath();
+        ctx.ellipse(0, -8 * z, 13 * z, 10 * z, -0.25, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = '#c49d72';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(-1 * z, -8 * z, 6 * z, 0.2, Math.PI * 1.7);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(-1 * z, -8 * z, 2.5 * z, 0.4, Math.PI * 1.8);
+        ctx.stroke();
+      } else if (n.type === 'mushroom') {
+        // Пятнистый гриб
+        ctx.fillStyle = '#efe2c6';
+        ctx.beginPath();
+        ctx.roundRect(-5 * z, -14 * z, 10 * z, 16 * z, 3 * z);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#c44b3d';
+        ctx.beginPath();
+        ctx.ellipse(0, -14 * z, 15 * z, 9 * z, 0, Math.PI, 0);
+        ctx.quadraticCurveTo(0, -9 * z, -15 * z, -14 * z);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#f6ebd4';
+        ctx.beginPath();
+        ctx.arc(-6 * z, -17 * z, 2.3 * z, 0, Math.PI * 2);
+        ctx.arc(3 * z, -19 * z, 2.8 * z, 0, Math.PI * 2);
+        ctx.arc(8 * z, -15.5 * z, 1.8 * z, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        // Прочие камни / руды (fallback)
+        const colors = {
+          rock: '#8f8b81',
+          iron: '#6e737b',
+          coal: '#3f3f44',
+          gold: '#807a6e',
+          scrap: '#6a6663',
+        };
+        ctx.fillStyle = colors[n.type] || '#8f8b81';
+        ctx.beginPath();
+        ctx.moveTo(-16 * z, 0);
+        ctx.lineTo(-11 * z, -18 * z);
+        ctx.lineTo(3 * z, -22 * z);
+        ctx.lineTo(16 * z, -10 * z);
+        ctx.lineTo(14 * z, 2 * z);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        if (['iron', 'gold'].includes(n.type)) {
+          ctx.fillStyle = n.type === 'gold' ? '#ffd24d' : '#cfd6de';
+          ctx.beginPath();
+          ctx.arc(-4 * z, -10 * z, 3.5 * z, 0, Math.PI * 2);
+          ctx.arc(5 * z, -6 * z, 3 * z, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
+
+      ctx.restore();
     }
   }
 
   drawCrate(ctx, x, y, z, isLostBag) {
-    this.drawShadow(ctx, x, y + 2 * z, 13 * z, 5 * z);
-    ctx.fillStyle = isLostBag ? '#c44536' : '#a86b3a';
+    this.drawShadow(ctx, x, y + 2 * z, 14 * z, 5.5 * z);
+    ctx.save();
+    ctx.translate(x, y);
     ctx.strokeStyle = '#2c1d13';
     ctx.lineWidth = 2;
-    ctx.fillRect(x - 11 * z, y - 18 * z, 22 * z, 18 * z);
-    ctx.strokeRect(x - 11 * z, y - 18 * z, 22 * z, 18 * z);
-    this.drawLabel(ctx, isLostBag ? 'Мешок [E]' : 'Ящик [E]', x, y - 24 * z, z);
+
+    if (isLostBag) {
+      // Перевязанный походный мешок
+      ctx.fillStyle = '#c44536';
+      ctx.beginPath();
+      ctx.ellipse(0, -8 * z, 12 * z, 10 * z, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // Горловина
+      ctx.beginPath();
+      ctx.moveTo(-6 * z, -16 * z);
+      ctx.lineTo(-8 * z, -22 * z);
+      ctx.lineTo(8 * z, -22 * z);
+      ctx.lineTo(6 * z, -16 * z);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Верёвка
+      ctx.strokeStyle = '#f0d9a0';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(-6.5 * z, -16 * z);
+      ctx.lineTo(6.5 * z, -16 * z);
+      ctx.stroke();
+    } else {
+      // Деревянный ящик с перекрестием
+      ctx.fillStyle = '#a86b3a';
+      ctx.beginPath();
+      ctx.roundRect(-12 * z, -20 * z, 24 * z, 20 * z, 3 * z);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = '#5e3a20';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-10 * z, -18 * z);
+      ctx.lineTo(10 * z, -2 * z);
+      ctx.moveTo(-10 * z, -10 * z);
+      ctx.lineTo(10 * z, -10 * z);
+      ctx.stroke();
+      ctx.strokeStyle = '#2c1d13';
+      ctx.strokeRect(-12 * z, -20 * z, 24 * z, 20 * z);
+    }
+
+    ctx.restore();
+    this.drawLabel(ctx, isLostBag ? 'Мешок [E]' : 'Ящик [E]', x, y - 28 * z, z);
   }
 
   drawEnemy(ctx, e, x, y, z) {
-    this.drawShadow(ctx, x, y + 4 * z, 16 * z, 6 * z);
-    ctx.fillStyle = e.type === 'crab' ? '#8f4d43' : e.type === 'wolf' ? '#5e6066' : '#6e4a38';
+    const bob = Math.sin(this.time * 7 + (e.x + e.y) * 0.5) * 1.8 * z;
+    const facing = e.facing !== undefined ? e.facing : (e.vx !== undefined && e.vx < 0 ? -1 : 1);
+    this.drawShadow(ctx, x, y + 4 * z, 18 * z, 6.5 * z);
+
+    ctx.save();
+    ctx.translate(x, y + bob);
+    ctx.scale(facing < 0 ? -1 : 1, 1);
     ctx.strokeStyle = '#2c1d13';
     ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.ellipse(x, y - 12 * z, 16 * z, 12 * z, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+
+    if (e.type === 'crab') {
+      // Лапки краба
+      for (let i = -1; i <= 1; i++) {
+        ctx.beginPath();
+        ctx.moveTo(-12 * z, -6 * z);
+        ctx.lineTo(-20 * z, (-2 + i * 5) * z);
+        ctx.moveTo(12 * z, -6 * z);
+        ctx.lineTo(20 * z, (-2 + i * 5) * z);
+        ctx.stroke();
+      }
+      // Клешни
+      ctx.fillStyle = '#b84b3d';
+      ctx.beginPath();
+      ctx.arc(-17 * z, -14 * z, 6 * z, 0.3, Math.PI * 1.85);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(17 * z, -14 * z, 6 * z, -0.3, Math.PI * 1.3);
+      ctx.fill();
+      ctx.stroke();
+      // Панцирь
+      ctx.fillStyle = '#a34336';
+      ctx.beginPath();
+      ctx.ellipse(0, -11 * z, 15 * z, 10 * z, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // Глаза на стебельках
+      ctx.fillStyle = '#f6ebd4';
+      ctx.beginPath();
+      ctx.arc(-5 * z, -20 * z, 3 * z, 0, Math.PI * 2);
+      ctx.arc(5 * z, -20 * z, 3 * z, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#2c1d13';
+      ctx.beginPath();
+      ctx.arc(-4.2 * z, -20 * z, 1.3 * z, 0, Math.PI * 2);
+      ctx.arc(5.8 * z, -20 * z, 1.3 * z, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (e.type === 'wolf') {
+      // Хвост
+      ctx.fillStyle = '#4e5259';
+      ctx.beginPath();
+      ctx.ellipse(-18 * z, -14 * z, 7 * z, 3.5 * z, -0.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // Лапы
+      ctx.fillStyle = '#484b52';
+      ctx.fillRect(-11 * z, -6 * z, 4.5 * z, 9 * z);
+      ctx.strokeRect(-11 * z, -6 * z, 4.5 * z, 9 * z);
+      ctx.fillRect(5 * z, -6 * z, 4.5 * z, 9 * z);
+      ctx.strokeRect(5 * z, -6 * z, 4.5 * z, 9 * z);
+      // Тело
+      ctx.fillStyle = '#5e626b';
+      ctx.beginPath();
+      ctx.ellipse(0, -12 * z, 15 * z, 9.5 * z, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // Голова и морда
+      ctx.beginPath();
+      ctx.ellipse(12 * z, -18 * z, 9 * z, 7.5 * z, 0.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // Острые уши
+      ctx.beginPath();
+      ctx.moveTo(7 * z, -23 * z);
+      ctx.lineTo(10 * z, -31 * z);
+      ctx.lineTo(13 * z, -24 * z);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Светящийся глаз и нос
+      ctx.fillStyle = '#ffe07d';
+      ctx.beginPath();
+      ctx.arc(14 * z, -19 * z, 1.8 * z, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#2c1d13';
+      ctx.beginPath();
+      ctx.arc(20 * z, -17 * z, 2 * z, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      // Кабан (boar)
+      ctx.fillStyle = '#523628';
+      ctx.fillRect(-10 * z, -6 * z, 5 * z, 9 * z);
+      ctx.strokeRect(-10 * z, -6 * z, 5 * z, 9 * z);
+      ctx.fillRect(5 * z, -6 * z, 5 * z, 9 * z);
+      ctx.strokeRect(5 * z, -6 * z, 5 * z, 9 * z);
+      // Массивное тело
+      ctx.fillStyle = '#6e4a38';
+      ctx.beginPath();
+      ctx.ellipse(0, -13 * z, 17 * z, 12 * z, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // Щетина на спине
+      ctx.fillStyle = '#472d20';
+      ctx.beginPath();
+      ctx.moveTo(-10 * z, -23 * z);
+      ctx.lineTo(-4 * z, -28 * z);
+      ctx.lineTo(3 * z, -24 * z);
+      ctx.lineTo(8 * z, -27 * z);
+      ctx.lineTo(11 * z, -20 * z);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Клыки и глаз
+      ctx.fillStyle = '#f6ebd4';
+      ctx.beginPath();
+      ctx.moveTo(14 * z, -9 * z);
+      ctx.lineTo(21 * z, -13 * z);
+      ctx.lineTo(16 * z, -7 * z);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#2c1d13';
+      ctx.beginPath();
+      ctx.arc(11 * z, -16 * z, 1.8 * z, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
 
     // Полоска HP
     const bw = 30 * z;
     ctx.fillStyle = '#2c1d13';
-    ctx.fillRect(x - bw * 0.5, y - 32 * z, bw, 5 * z);
+    ctx.fillRect(x - bw * 0.5, y - 34 * z, bw, 5 * z);
     ctx.fillStyle = '#e04f3e';
-    ctx.fillRect(x - bw * 0.5 + 1, y - 31 * z, (bw - 2) * Math.max(0, e.hp / e.maxHp), 3 * z);
+    ctx.fillRect(x - bw * 0.5 + 1, y - 33 * z, (bw - 2) * Math.max(0, e.hp / e.maxHp), 3 * z);
   }
 
   drawLabel(ctx, text, x, y, z) {
