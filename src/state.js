@@ -298,7 +298,7 @@ export function applyOfflineProgress(state) {
     const job = state.craftQueue[0];
     if (rem >= job.remaining) {
       rem -= job.remaining;
-      if (ITEMS[job.out].cat !== 'tool' || !addToInventory(state, job.out, job.qty)) addToStorage(state, job.out, job.qty);
+      if (ITEMS[job.out]?.cat !== 'tool' || !addToInventory(state, job.out, job.qty)) addToStorage(state, job.out, job.qty);
       state.stats.crafted += job.qty;
       state.craftQueue.shift();
     } else {

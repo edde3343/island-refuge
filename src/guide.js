@@ -54,13 +54,13 @@ export function createGuide(state, world) {
     if (i === 5) return at('barn', 'Открой склад');
     if (q.tool) return tool(q.tool);
     if (q.outpost) {
-      const o = nearest(OUTPOSTS.filter(o => state.outposts[o.id].level === 0).map(o => ({ ...o }))) || OUTPOSTS[0];
+      const o = OUTPOSTS.find(o => state.outposts[o.id].level === 0) || OUTPOSTS[0];
       if (state.outposts[o.id].guardiansLeft > 0) return { x: o.x, y: o.y, text: 'Победи стражей аванпоста' };
       for (const [k, v] of Object.entries(o.cost)) { const s = get(k, v); if (s) return s; }
       return { x: o.x, y: o.y, text: 'Построй аванпост' };
     }
     for (const [k, v] of Object.entries(q.need || {})) { const s = get(k, v); if (s) return s; }
-    if (q.furn && state.furniture.length < q.furn) return at('house', state.coins >= 40 ? 'В доме купи уютную вещь' : 'Нужно 40 монет: сдай заказ или продай лишнее');
+    if (q.furn && state.furniture.length < q.furn) return at(state.coins < 40 ? 'trader' : 'house', state.coins >= 40 ? 'В доме купи уютную вещь' : 'Нужно 40 монет: сдай заказ или продай лишнее');
     return at('house', q.house ? 'Всё есть: улучши дом' : 'Подай радиосигнал из дома');
   }
 
