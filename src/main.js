@@ -1144,7 +1144,16 @@ function openItemInfo(itemId) {
     ? `<div class="card" style="margin-top:8px;"><div class="card-title">🔗 Используется в рецептах</div>
         <div class="card-sub">${usedIn.map(r => `${ITEMS[r.out]?.icon || ''} ${ITEMS[r.out]?.name || r.out}`).join(' · ')}</div></div>`
     : '';
-  const extra = it.heal || it.energy ? `<div class="card-sub">Эффект: ❤️ +${it.heal || 0} · ⚡ +${it.energy || 0}</div>` : '';
+  const techEntry = TECH_TREE.find(t => t.id === itemId);
+  const benefitParts = [];
+  if (it.heal || it.energy) benefitParts.push(`❤️ +${it.heal || 0} · ⚡ +${it.energy || 0}`);
+  if (it.regenSec && it.regenRate) benefitParts.push(`Реген: +${it.regenRate} ⚡/сек на ${it.regenSec}с`);
+  if (it.buffDiscount && it.buffSec) benefitParts.push(`Бафф: −${Math.round(it.buffDiscount * 100)}% энергии на ${it.buffSec}с`);
+  if (it.mineDiscount) benefitParts.push(`Добыча: −${Math.round(it.mineDiscount * 100)}% энергии`);
+  if (it.atkDiscount) benefitParts.push(`Атака: −${Math.round(it.atkDiscount * 100)}% энергии`);
+  if (itemId === 'campfire_kettle') benefitParts.push('Отдых у костра: +25% быстрее (20 → 16с)');
+  const extra = benefitParts.length ? `<div class="card-sub"><b>Эффект:</b> ${benefitParts.join(' · ')}</div>` : '';
+  const techInfoHtml = techEntry ? `<div class="card-sub" style="margin-top:4px;">💡 <b>Польза:</b> ${techEntry.desc}</div>` : '';
   activeTab = 'info';
   resetInputState();
   overlay.classList.add('open');
@@ -1155,6 +1164,7 @@ function openItemInfo(itemId) {
       <div class="card-sub">Тип: <b>${CAT_NAMES[it.cat] || 'Предмет'}</b> · Вес: <b>${(it.weight / 1000).toFixed(2)} кг</b> · Цена: <b>${it.value}🪙</b></div>
       <div class="card-sub">В рюкзаке: <b>${countInInventory(state, itemId)}</b> · На складе: <b>${state.storage[itemId] || 0}</b></div>
       ${extra}
+      ${techInfoHtml}
     </div>
     ${recHtml}
     ${usedHtml}
