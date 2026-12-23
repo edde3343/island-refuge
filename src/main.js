@@ -30,15 +30,13 @@ const DEFAULT_CONTROLS = {
   slot4: ['Digit4', null],
   slot5: ['Digit5', null],
   slot6: ['Digit6', null],
-  slot7: ['Digit7', null],
-  slot8: ['Digit8', null],
 };
 const ACTION_LABELS = {
   up: 'Вверх', down: 'Вниз', left: 'Влево', right: 'Вправо',
   run: 'Бег', mine: 'Удар / Сбор', interact: 'Взаимодействие',
   lantern: 'Фонарь', backpack: 'Рюкзак',
   slot1: 'Слот 1', slot2: 'Слот 2', slot3: 'Слот 3', slot4: 'Слот 4',
-  slot5: 'Слот 5', slot6: 'Слот 6', slot7: 'Слот 7', slot8: 'Слот 8',
+  slot5: 'Слот 5', slot6: 'Слот 6',
 };
 
 function loadControls() {
@@ -1171,8 +1169,9 @@ function applyHudLayout() {
     }
     const scale = Number.isFinite(cfg.scale) ? cfg.scale : 1;
     if (scale !== 1) {
-      el.style.transformOrigin = 'top left';
-      el.style.transform = Number.isFinite(cfg.left) ? `scale(${scale})` : `scale(${scale})`;
+      el.style.transformOrigin = Number.isFinite(cfg.left) ? 'top left' : 'center bottom';
+      const baseTx = (!Number.isFinite(cfg.left) && id === 'hud-bottom') ? 'translateX(-50%) ' : '';
+      el.style.transform = `${baseTx}scale(${scale})`;
     } else if (Number.isFinite(cfg.left)) {
       el.style.transform = 'none';
     }
@@ -1267,6 +1266,7 @@ function enterHudEditMode() {
 
 function exitHudEditMode() {
   hudEditActive = false;
+  activeHudDrag = null;
   document.body.classList.remove('hud-edit-mode');
   applyHudLayout();
   saveHudLayout();
@@ -2393,7 +2393,7 @@ function update(dt) {
   p.isMoving = Math.hypot(vx, vy) > 0.2;
   if (p.isMoving) {
     p.walkPhase += dt * (isRunning ? 2.2 : 1.4);
-    if (isRunning) p.energy = Math.max(0, p.energy - dt * 4.5);
+    if (canRun) p.energy = Math.max(0, p.energy - dt * 4.5);
     if (restMode && restTimer > 0) {
       restMode = null;
       restTimer = 0;

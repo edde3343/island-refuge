@@ -9,6 +9,7 @@ export function createGuide(state, world) {
   const nearest = list => list.sort((a, b) => Math.hypot(a.x - state.player.x, a.y - state.player.y) - Math.hypot(b.x - state.player.x, b.y - state.player.y))[0];
 
   function get(id, qty, depth = 0, visited = new Set()) {
+    if (!ITEMS[id]) return null;
     const name = ITEMS[id].name, have = countTotal(state, id);
     const queued = state.craftQueue.filter(j => j.out === id).reduce((s, j) => s + j.qty, 0);
     if (have + queued >= qty) return queued && have < qty ? at('campfire', `Подожди: делается «${name}»`) : null;
@@ -18,6 +19,7 @@ export function createGuide(state, world) {
     const r = RECIPES.find(x => x.out === id);
     if (r) {
       const st = STATIONS.find(s => s.id === r.station);
+      if (!st) return null;
       if (st.houseReq > state.houseLevel) return at('house', `Для «${name}» нужен дом ур. ${st.houseReq}`);
       if (depth < 6) {
         for (const [k, v] of Object.entries(r.in)) {

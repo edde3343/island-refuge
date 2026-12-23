@@ -258,24 +258,56 @@ export function loadState() {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return createInitialState();
     const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return createInitialState();
     const base = createInitialState();
+    const num = (v, fallback, min = -Infinity, max = Infinity) =>
+      Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fallback;
     const mergedOutposts = { ...base.outposts };
     if (parsed.outposts && typeof parsed.outposts === 'object') {
       for (const o of OUTPOSTS) {
         if (parsed.outposts[o.id]) {
-          mergedOutposts[o.id] = { ...base.outposts[o.id], ...parsed.outposts[o.id] };
+          const op = parsed.outposts[o.id];
+          mergedOutposts[o.id] = {
+            ...base.outposts[o.id],
+            ...op,
+            level: num(op.level, 0, 0, 3),
+            buffer: num(op.buffer, 0, 0, 90),
+            timer: num(op.timer, 60, 0, 120),
+          };
         }
       }
     }
+    const cleanQueue = Array.isArray(parsed.craftQueue)
+      ? parsed.craftQueue.filter(j => j && ITEMS[j.out] && Number.isFinite(j.qty) && j.qty > 0 && Number.isFinite(j.remaining) && j.remaining >= 0)
+      : [];
+    const pIn = parsed.player || {};
+    const mergedPlayer = {
+      ...base.player,
+      ...pIn,
+      x: num(pIn.x, base.player.x, 1, 95),
+      y: num(pIn.y, base.player.y, 1, 95),
+      hp: num(pIn.hp, base.player.hp, 0, 999),
+      maxHp: num(pIn.maxHp, base.player.maxHp, 1, 999),
+      energy: num(pIn.energy, base.player.energy, 0, 999),
+      maxEnergy: num(pIn.maxEnergy, base.player.maxEnergy, 1, 999),
+    };
     const merged = {
       ...base,
       ...parsed,
       coins: Math.max(0, Number.isFinite(parsed.coins) ? Math.floor(parsed.coins) : base.coins),
-      player: { ...base.player, ...(parsed.player || {}) },
+      day: Math.floor(num(parsed.day, base.day, 1, 99999)),
+      timeOfDay: num(parsed.timeOfDay, base.timeOfDay, 0, 1),
+      houseLevel: Math.floor(num(parsed.houseLevel, base.houseLevel, 1, HOUSE_LEVELS.length)),
+      player: mergedPlayer,
       outposts: mergedOutposts,
       stats: { ...base.stats, ...(parsed.stats || {}) },
-      garden: { ...base.garden, ...(parsed.garden || {}) },
+      garden: {
+        ...base.garden,
+        ...(parsed.garden || {}),
+        timer: num(parsed.garden?.timer, 0, 0, 600),
+      },
       cat: { ...base.cat, ...(parsed.cat || {}) },
+      craftQueue: cleanQueue,
       shopSlots: Array.isArray(parsed.shopSlots) && parsed.shopSlots.length === 4 ? parsed.shopSlots : base.shopSlots,
       orders: Array.isArray(parsed.orders) && parsed.orders.length > 0 ? parsed.orders : pickDailyOrders(parsed.day || 1, parsed.houseLevel || 1),
       unlockedTech: Array.isArray(parsed.unlockedTech) ? parsed.unlockedTech : [],
@@ -290,13 +322,21 @@ export function loadState() {
 
 export function applyOfflineProgress(state) {
   const now = Date.now();
-  const elapsedSec = Math.min(3600 * 6, Math.max(0, (now - (state.lastSavedAt || now)) / 1000));
-  if (elapsedSec < 2) return;
+  const last = Number.isFinite(state.lastSavedAt) ? state.lastSavedAt : now;
+  const elapsedSec = Math.min(3600 * 6, Math.max(0, (now - last) / 1000));
+  if (!Number.isFinite(elapsedSec) || elapsedSec < 2) {
+    state.lastSavedAt = now;
+    return;
+  }
 
   // Прогресс очереди крафта (FIFO)
   let rem = elapsedSec;
   while (rem > 0 && state.craftQueue.length > 0) {
     const job = state.craftQueue[0];
+    if (!job || !ITEMS[job.out] || !Number.isFinite(job.remaining) || !Number.isFinite(job.qty)) {
+      state.craftQueue.shift();
+      continue;
+    }
     if (rem >= job.remaining) {
       rem -= job.remaining;
       if (ITEMS[job.out]?.cat !== 'tool' || !addToInventory(state, job.out, job.qty)) addToStorage(state, job.out, job.qty);
