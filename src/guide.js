@@ -8,18 +8,21 @@ export function createGuide(state, world) {
   const at = (id, text) => ({ text, ...world.structures.find(s => s.id === id) });
   const nearest = list => list.sort((a, b) => Math.hypot(a.x - state.player.x, a.y - state.player.y) - Math.hypot(b.x - state.player.x, b.y - state.player.y))[0];
 
-  function get(id, qty, depth = 0) {
+  function get(id, qty, depth = 0, visited = new Set()) {
     const name = ITEMS[id].name, have = countTotal(state, id);
     const queued = state.craftQueue.filter(j => j.out === id).reduce((s, j) => s + j.qty, 0);
     if (have + queued >= qty) return queued && have < qty ? at('campfire', `Подожди: делается «${name}»`) : null;
+    if (visited.has(id)) return null;
+    const nextVisited = new Set(visited);
+    nextVisited.add(id);
     const r = RECIPES.find(x => x.out === id);
     if (r) {
       const st = STATIONS.find(s => s.id === r.station);
       if (st.houseReq > state.houseLevel) return at('house', `Для «${name}» нужен дом ур. ${st.houseReq}`);
       if (depth < 6) {
         for (const [k, v] of Object.entries(r.in)) {
-          if (k === id) continue;
-          const s = get(k, v, depth + 1);
+          if (k === id || nextVisited.has(k)) continue;
+          const s = get(k, v, depth + 1, nextVisited);
           if (s) return s;
         }
       }
@@ -28,22 +31,27 @@ export function createGuide(state, world) {
     }
     if (id === 'fish') return at('pier', 'Поймай рыбу на причале');
     if (id === 'herb') return at('garden1', 'Собери травы на грядке');
+    const bestTier = getBestToolTier(state);
     const matching = world.nodes.filter(n => n.respawnTimer <= 0 && n.drop[id] > 0);
-    const primary = matching.filter(n => Object.keys(n.drop)[0] === id);
-    const node = nearest(primary.length ? primary : matching);
+    const mineable = matching.filter(n => n.tier <= bestTier);
+    const primaryMineable = mineable.filter(n => Object.keys(n.drop)[0] === id);
+    const primaryAny = matching.filter(n => Object.keys(n.drop)[0] === id);
+    const pool = primaryMineable.length ? primaryMineable : (mineable.length ? mineable : (primaryAny.length ? primaryAny : matching));
+    const node = nearest(pool);
     if (!node) return at('campfire', `Подожди: «${name}» скоро появится`);
-    if (node.tier > getBestToolTier(state)) {
+    if (node.tier > bestTier) {
       const needTool = node.tier === 2 ? 'copper_pickaxe' : 'wood_pickaxe';
-      if (needTool !== id) return tool(needTool, depth + 1);
+      if (!nextVisited.has(needTool)) return tool(needTool, depth + 1, nextVisited);
+      return null;
     }
     if (!canAddToInventory(state, Object.keys(node.drop).find(k => node.drop[k] > 0), 1)) return at('barn', 'Рюкзак полон: на складе нажми «Сложить все ресурсы»');
     return { x: node.x, y: node.y, text: `Добудь «${name}» ${have}/${qty}` };
   }
-  function tool(id, depth = 0) {
+  function tool(id, depth = 0, visited = new Set()) {
     if (countInInventory(state, id)) return null;
     if (state.storage[id]) return at('barn', `Забери «${ITEMS[id].name}» со склада`);
-    if (depth >= 6) return at('workbench', `Сделай «${ITEMS[id].name}» на верстаке`);
-    return get(id, 1, depth);
+    if (visited.has(id) || depth >= 6) return at('workbench', `Сделай «${ITEMS[id].name}» на верстаке`);
+    return get(id, 1, depth, visited);
   }
 
   function guideOutpost(o) {
