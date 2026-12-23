@@ -13,23 +13,33 @@ export function createGuide(state, world) {
     const queued = state.craftQueue.filter(j => j.out === id).reduce((s, j) => s + j.qty, 0);
     if (have + queued >= qty) return queued && have < qty ? at('campfire', `Подожди: делается «${name}»`) : null;
     const r = RECIPES.find(x => x.out === id);
-    if (r && depth < 6) {
+    if (r) {
       const st = STATIONS.find(s => s.id === r.station);
       if (st.houseReq > state.houseLevel) return at('house', `Для «${name}» нужен дом ур. ${st.houseReq}`);
-      for (const [k, v] of Object.entries(r.in)) { const s = get(k, v, depth + 1); if (s) return s; }
+      if (depth < 6) {
+        for (const [k, v] of Object.entries(r.in)) {
+          if (k === id) continue;
+          const s = get(k, v, depth + 1);
+          if (s) return s;
+        }
+      }
       return at(r.station === 'smelter' || r.station === 'kiln' ? 'smelter' : 'workbench', `Сделай «${name}»: вкладка «${st.name}»`);
     }
     if (id === 'fish') return at('pier', 'Поймай рыбу на причале');
     if (id === 'herb') return at('garden1', 'Собери травы на грядке');
     const node = nearest(world.nodes.filter(n => n.respawnTimer <= 0 && n.drop[id] > 0));
     if (!node) return at('campfire', `Подожди: «${name}» скоро появится`);
-    if (node.tier > getBestToolTier(state)) return tool(node.tier === 2 ? 'copper_pickaxe' : 'wood_pickaxe', depth + 1);
+    if (node.tier > getBestToolTier(state)) {
+      const needTool = node.tier === 2 ? 'copper_pickaxe' : 'wood_pickaxe';
+      if (needTool !== id) return tool(needTool, depth + 1);
+    }
     if (!canAddToInventory(state, Object.keys(node.drop).find(k => node.drop[k] > 0), 1)) return at('barn', 'Рюкзак полон: на складе нажми «Сложить все ресурсы»');
     return { x: node.x, y: node.y, text: `Добудь «${name}» ${have}/${qty}` };
   }
   function tool(id, depth = 0) {
     if (countInInventory(state, id)) return null;
     if (state.storage[id]) return at('barn', `Забери «${ITEMS[id].name}» со склада`);
+    if (depth >= 6) return at('workbench', `Сделай «${ITEMS[id].name}» на верстаке`);
     return get(id, 1, depth);
   }
 
