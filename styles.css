@@ -225,6 +225,18 @@ html, body {
 .card {
   background: var(--parchment-dark); border: 2px solid var(--ink);
   border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 6px;
+  height: 100%;
+}
+.card > .btn { margin-top: auto; }
+.craft-tabs {
+  display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px;
+}
+@media (max-width: 600px) {
+  .craft-tabs {
+    flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch;
+    padding-bottom: 4px;
+  }
+  .craft-tabs .btn { flex-shrink: 0; white-space: nowrap; }
 }
 .card-title { font-weight: 800; font-size: 14px; display: flex; align-items: center; gap: 6px; }
 .card-sub { font-size: 12px; opacity: 0.85; }
@@ -477,7 +489,6 @@ html, body {
 }
 
 @media (max-width: 760px) and (orientation: portrait), (pointer: coarse) and (orientation: portrait) {
-  body.tut-active #quest-tracker { display: none; }
   #tutorial-banner {
     top: calc(106px + env(safe-area-inset-top));
     left: calc(8px + env(safe-area-inset-left));
@@ -485,6 +496,14 @@ html, body {
     transform: none;
     max-width: none;
     font-size: 11px;
+  }
+  #joystick-zone::after {
+    content: '';
+    position: absolute; bottom: 26px; left: 26px;
+    width: 84px; height: 84px; border-radius: 50%;
+    border: 2px dashed rgba(246, 235, 212, 0.35);
+    background: rgba(44, 29, 19, 0.14);
+    pointer-events: none;
   }
 }
 
@@ -505,5 +524,5 @@ html, body {
 #quest-tracker #quest-desc, #quest-tracker #quest-progress { display: block !important; }
 #quest-tracker { max-width: 210px; }
 #tutorial-banner { display: none !important; }
-#guide-arrow { position: fixed; left: 0; top: 0; z-index: 4; pointer-events: none; font-size: 34px; color: #ffd23f; text-shadow: 0 0 3px #000, 0 2px 4px #000; }
+#guide-arrow { position: fixed; left: 0; top: 0; z-index: 4; pointer-events: none; font-size: 30px; opacity: 0.85; color: #ffd23f; text-shadow: 0 0 3px #000, 0 2px 4px #000; }
 #quest-hint { margin-top: 3px; font-weight: 700; font-size: 12px; color: #ffe9a8; }

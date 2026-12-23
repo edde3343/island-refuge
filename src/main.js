@@ -459,7 +459,7 @@ function performInteract() {
 
   if (near.interact === 'campfire') {
     const hasKettle = countTotal(state, 'campfire_kettle') > 0;
-    const dur = hasKettle ? 6 : 8;
+    const dur = hasKettle ? 16 : 20;
     restMode = 'campfire';
     restTimer = dur;
     restTotal = dur;
@@ -1140,9 +1140,17 @@ const ITEM_SOURCES = {
   mushroom: 'Грибы (Сосновая роща)',
 };
 
+let prevTabBeforeInfo = null;
+
+function resetPanelScroll() {
+  const pc = document.getElementById('panel-card');
+  if (pc) pc.scrollTop = 0;
+}
+
 function openItemInfo(itemId) {
   const it = ITEMS[itemId];
   if (!it) return;
+  if (activeTab !== 'info' && activeTab !== 'world') prevTabBeforeInfo = activeTab;
   const recs = RECIPES.filter(r => r.out === itemId);
   const usedIn = RECIPES.filter(r => r.in && r.in[itemId]);
   const selfSource = ITEM_SOURCES[itemId];
@@ -1177,6 +1185,7 @@ function openItemInfo(itemId) {
   activeTab = 'info';
   resetInputState();
   overlay.classList.add('open');
+  resetPanelScroll();
   panelTitle.textContent = `ℹ️ ${it.icon} ${it.name}`;
   panelBody.innerHTML = `
     <div class="card" style="margin-bottom:10px;">
@@ -1399,7 +1408,18 @@ const overlay = document.getElementById('panel-overlay');
 const panelTitle = document.getElementById('panel-title');
 const panelBody = document.getElementById('panel-body');
 
-document.getElementById('panel-close').onclick = () => openTab('world');
+document.getElementById('panel-close').onclick = () => {
+  if (activeTab === 'info' && prevTabBeforeInfo) {
+    const back = prevTabBeforeInfo;
+    prevTabBeforeInfo = null;
+    if (back === 'tech') openTechModal();
+    else openTab(back, true);
+    resetPanelScroll();
+    return;
+  }
+  prevTabBeforeInfo = null;
+  openTab('world');
+};
 document.querySelectorAll('.tab-btn').forEach(btn => {
   btn.onclick = () => openTab(btn.dataset.tab);
 });
@@ -1552,7 +1572,7 @@ function renderTab() {
         <div class="item-tile-icon">${it.icon}</div>
         <div class="item-tile-name">${it.name}</div>
         <div class="item-tile-weight">${((it.weight * s.qty) / 1000).toFixed(2)} кг</div>
-        <div class="item-tile-actions"><button class="btn" data-to-storage="${s.id}">На склад →</button></div>
+        <div class="item-tile-actions"><button class="btn" data-to-storage="${s.id}">На склад ↓</button></div>
       </div>`;
     }).join('') || '<div class="card-sub">Рюкзак пуст</div>';
 
@@ -1563,7 +1583,7 @@ function renderTab() {
         <span class="item-tile-qty">×${q}</span>
         <div class="item-tile-icon">${it.icon}</div>
         <div class="item-tile-name">${it.name}</div>
-        <div class="item-tile-actions"><button class="btn green" data-to-inv="${id}">← Взять</button></div>
+        <div class="item-tile-actions"><button class="btn green" data-to-inv="${id}">Взять ↑</button></div>
       </div>`;
     }).join('') || '<div class="card-sub">Склад пуст</div>';
 
@@ -1607,7 +1627,7 @@ function renderTab() {
       };
     });
   } else if (activeTab === 'craft') {
-    panelTitle.textContent = '⚒️ Крафт (FIFO-очередь до 4)';
+    panelTitle.textContent = '⚒️ Очередь крафта (до 4)';
     const stBtns = STATIONS.map(st => {
       const locked = state.houseLevel < st.houseReq;
       return `<button class="btn ${activeStation === st.id ? 'gold' : ''}" data-station="${st.id}" ${locked ? 'disabled' : ''}>${st.icon} ${st.name}${locked ? ` (Дом ${st.houseReq})` : ''}</button>`;
@@ -1632,7 +1652,7 @@ function renderTab() {
     }).join('');
 
     panelBody.innerHTML = `
-      <div class="row" style="margin-bottom:10px;">${stBtns}</div>
+      <div class="craft-tabs">${stBtns}</div>
       <div class="card" style="margin-bottom:10px;"><b>Очередь (${state.craftQueue.length}/4):</b> <div class="row">${qHtml}</div></div>
       <div class="grid-cards">${recs}</div>
     `;
