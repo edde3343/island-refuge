@@ -27,7 +27,9 @@ export function createGuide(state, world) {
     }
     if (id === 'fish') return at('pier', 'Поймай рыбу на причале');
     if (id === 'herb') return at('garden1', 'Собери травы на грядке');
-    const node = nearest(world.nodes.filter(n => n.respawnTimer <= 0 && n.drop[id] > 0));
+    const matching = world.nodes.filter(n => n.respawnTimer <= 0 && n.drop[id] > 0);
+    const primary = matching.filter(n => Object.keys(n.drop)[0] === id);
+    const node = nearest(primary.length ? primary : matching);
     if (!node) return at('campfire', `Подожди: «${name}» скоро появится`);
     if (node.tier > getBestToolTier(state)) {
       const needTool = node.tier === 2 ? 'copper_pickaxe' : 'wood_pickaxe';
