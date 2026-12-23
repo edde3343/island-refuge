@@ -1,6 +1,7 @@
 import {
   MAP_SIZE, BIOMES, ITEMS, STATIONS, RECIPES, HOUSE_LEVELS,
   OUTPOSTS, BARTER_OFFERS, FURNITURE_ITEMS, FINAL_REQUIREMENT, TECH_TREE,
+  BLOCKS, BLOCK_PALETTE,
 } from './data.js';
 import { generateWorld, isInsideSafeZone } from './world.js';
 import {
@@ -1342,6 +1343,140 @@ for (const id of HUD_IDS) {
 
 loadHudLayout();
 applyHudLayout();
+
+// ---------- СТРОИТЕЛЬСТВО КУБИКАМИ И ПАЛИТРА ЦВЕТОВ ----------
+let buildMode = null; // null | 'place' | 'paint' | 'remove'
+let selectedBlock = 'wood_wall';
+let selectedBlockColor = BLOCK_PALETTE[0].hex;
+
+function ensureBuildBar() {
+  let bar = document.getElementById('build-bar');
+  if (bar) return bar;
+  bar = document.createElement('div');
+  bar.id = 'build-bar';
+  bar.className = 'wood-panel';
+  document.body.appendChild(bar);
+  return bar;
+}
+
+function renderBuildBar() {
+  const bar = ensureBuildBar();
+  const btnBuild = document.getElementById('btn-build');
+  if (btnBuild) btnBuild.classList.toggle('active', !!buildMode);
+  if (!buildMode) { bar.classList.remove('open'); return; }
+  bar.classList.add('open');
+
+  const blockBtns = Object.values(BLOCKS).map(b => {
+    const costStr = Object.entries(b.cost).map(([k, v]) => `${ITEMS[k]?.icon || ''}${v}`).join('');
+    return `<button class="build-btn ${selectedBlock === b.id && buildMode === 'place' ? 'active' : ''}" data-blk="${b.id}" title="${b.name}">${b.icon} ${b.name} (${costStr})</button>`;
+  }).join('');
+
+  const swatches = BLOCK_PALETTE.map(c =>
+    `<button class="color-swatch ${selectedBlockColor.toLowerCase() === c.hex.toLowerCase() ? 'active' : ''}" data-col="${c.hex}" title="${c.name}" style="background:${c.hex};"></button>`
+  ).join('');
+
+  bar.innerHTML = `
+    <div class="build-row">
+      <button class="build-btn ${buildMode === 'place' ? 'active' : ''}" data-bmode="place">🧱 Ставить</button>
+      <button class="build-btn ${buildMode === 'paint' ? 'active' : ''}" data-bmode="paint">🎨 Красить</button>
+      <button class="build-btn ${buildMode === 'remove' ? 'active' : ''}" data-bmode="remove">🪓 Снос</button>
+      <button class="build-btn" id="build-close">✕</button>
+    </div>
+    <div class="build-row">${blockBtns}</div>
+    <div class="build-row">${swatches}<input id="build-custom-color" type="color" value="${selectedBlockColor}" title="Свой цвет" /></div>
+  `;
+
+  bar.querySelectorAll('[data-bmode]').forEach(btn => {
+    btn.onclick = () => { buildMode = btn.dataset.bmode; renderBuildBar(); };
+  });
+  bar.querySelectorAll('[data-blk]').forEach(btn => {
+    btn.onclick = () => {
+      selectedBlock = btn.dataset.blk;
+      buildMode = 'place';
+      renderBuildBar();
+    };
+  });
+  bar.querySelectorAll('[data-col]').forEach(btn => {
+    btn.onclick = () => {
+      selectedBlockColor = btn.dataset.col;
+      renderBuildBar();
+    };
+  });
+  const cp = document.getElementById('build-custom-color');
+  if (cp) cp.oninput = (e) => { selectedBlockColor = e.target.value; };
+  document.getElementById('build-close').onclick = () => { buildMode = null; renderBuildBar(); };
+}
+
+const buildBtnEl = document.getElementById('btn-build');
+if (buildBtnEl) buildBtnEl.onclick = () => {
+  buildMode = buildMode ? null : 'place';
+  renderBuildBar();
+  if (buildMode) toast('Режим стройки: нажмите на клетку острова.');
+};
+
+function handleBuildClick(clientX, clientY) {
+  if (!buildMode || hudEditActive || overlay.classList.contains('open')) return false;
+  const rect = canvas.getBoundingClientRect();
+  const sx = clientX - rect.left;
+  const sy = clientY - rect.top;
+  const wx = cam.x + (sx - renderer.viewW / 2) / (44 * cam.zoom);
+  const wy = cam.y + (sy - renderer.viewH / 2) / (44 * cam.zoom);
+  const tx = Math.floor(wx);
+  const ty = Math.floor(wy);
+  if (tx < 0 || tx >= MAP_SIZE || ty < 0 || ty >= MAP_SIZE) return true;
+  if (!Array.isArray(state.blocks)) state.blocks = [];
+
+  if (buildMode === 'remove') {
+    const idx = state.blocks.findLastIndex(b => b.x === tx && b.y === ty);
+    if (idx === -1) { toast('На этой клетке нет кубика.'); return true; }
+    const [removed] = state.blocks.splice(idx, 1);
+    const def = BLOCKS[removed.type];
+    if (def && def.cost) {
+      for (const [k, v] of Object.entries(def.cost)) {
+        const refund = Math.max(1, Math.floor(v * 0.7));
+        addToStorage(state, k, refund);
+      }
+    }
+    sfx.hit?.();
+    toast(`Снесено: ${def?.name || removed.type} (возврат на склад)`);
+    return true;
+  }
+
+  if (buildMode === 'paint') {
+    const blk = [...state.blocks].reverse().find(b => b.x === tx && b.y === ty);
+    if (!blk) { toast('Нажмите на кубик, чтобы перекрасить его.'); return true; }
+    blk.color = selectedBlockColor;
+    sfx.ui?.();
+    toast('Кубик перекрашен!');
+    return true;
+  }
+
+  if (buildMode === 'place') {
+    const tile = world.tiles[ty * MAP_SIZE + tx];
+    if (tile === 'water') { toast('На воде нельзя строить!'); return true; }
+    const def = BLOCKS[selectedBlock];
+    if (!def) return true;
+    const sameLayer = state.blocks.some(b => b.x === tx && b.y === ty && BLOCKS[b.type]?.layer === def.layer);
+    if (sameLayer) { toast('Здесь уже стоит такой кубик!'); return true; }
+    if (!consumeFromTotal(state, def.cost)) {
+      toast(`Не хватает ресурсов: ${formatCost(def.cost)}`);
+      return true;
+    }
+    state.blocks.push({ id: `b_${Date.now()}_${tx}_${ty}`, type: def.id, x: tx, y: ty, color: selectedBlockColor });
+    spawnSparks(tx + 0.5, ty + 0.5, selectedBlockColor, 6);
+    sfx.hit?.();
+    toast(`Построено: ${def.icon} ${def.name}`);
+    updateHud();
+    return true;
+  }
+  return false;
+}
+
+canvas.addEventListener('pointerdown', (e) => {
+  if (buildMode) {
+    if (handleBuildClick(e.clientX, e.clientY)) e.stopPropagation();
+  }
+});
 
 const CAT_NAMES = {
   res: 'Ресурс',
