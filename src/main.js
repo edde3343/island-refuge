@@ -1311,8 +1311,18 @@ function openTechModal() {
 const techBtnEl = document.getElementById('btn-tech');
 if (techBtnEl) techBtnEl.onclick = openTechModal;
 
+const BELT_CATS = new Set(['tool', 'food', 'buff', 'armor', 'gear']);
+function canGoOnBelt(itemId) {
+  const it = ITEMS[itemId];
+  return !!(it && BELT_CATS.has(it.cat));
+}
+
 function assignToBelt(itemId, slotIndex) {
   if (!ITEMS[itemId] || slotIndex < 0 || slotIndex >= state.hotbar.length) return;
+  if (!canGoOnBelt(itemId)) {
+    toast('Ресурсы и материалы нельзя вешать на пояс!');
+    return;
+  }
   const existingIdx = state.hotbar.indexOf(itemId);
   if (existingIdx !== -1 && existingIdx !== slotIndex) {
     const tmp = state.hotbar[slotIndex];
@@ -1341,16 +1351,19 @@ function openBackpack() {
     const it = ITEMS[s.id];
     if (!it) return '';
     const stackKg = ((it.weight * s.qty) / 1000).toFixed(1);
+    const beltAllowed = canGoOnBelt(s.id);
     const useBtn = it.cat === 'food'
       ? `<button class="btn green" data-bp-use="${s.id}" title="+${it.heal || 0} HP / +${it.energy || 0} ⚡">Съесть</button>`
       : s.id === 'lantern'
         ? `<button class="btn gold" data-bp-use="${s.id}">${state.player.lanternOn ? 'Выкл.' : 'Вкл.'}</button>`
         : '';
-    const beltBtn = `<button class="btn gold" data-bp-belt="${s.id}" title="Поместить в выбранный слот пояса">На пояс</button>`;
+    const beltBtn = beltAllowed
+      ? `<button class="btn gold" data-bp-belt="${s.id}" title="Поместить в выбранный слот пояса">На пояс</button>`
+      : '';
     const dropBtn = (it.cat !== 'tool' && it.cat !== 'armor')
       ? `<button class="btn danger" data-bp-drop="${s.id}">Выбросить</button>`
       : '';
-    return `<div class="item-tile" draggable="true" data-drag-item="${s.id}">
+    return `<div class="item-tile" ${beltAllowed ? `draggable="true" data-drag-item="${s.id}"` : ''}>
       <span class="item-tile-qty">×${s.qty}</span>
       <div class="item-tile-icon">${it.icon}</div>
       <div class="item-tile-name">${it.name}</div>
@@ -1359,7 +1372,7 @@ function openBackpack() {
     </div>`;
   }).join('') || '<div class="card-sub">Рюкзак пуст</div>';
 
-  panelBody.innerHTML = `<div class="card-sub" style="margin-bottom:8px;">Перетащите предмет на пояс внизу или нажмите <b>«На пояс»</b> (в выбранный слот ${state.selectedHotbar + 1}).</div><div class="tile-grid">${tiles}</div>`;
+  panelBody.innerHTML = `<div class="card-sub" style="margin-bottom:8px;">Еду, инструменты и снаряжение можно перетянуть на пояс или нажать <b>«На пояс»</b> (в слот ${state.selectedHotbar + 1}). Ресурсы на пояс не вешаются.</div><div class="tile-grid">${tiles}</div>`;
 
   panelBody.querySelectorAll('[data-drag-item]').forEach(el => {
     el.addEventListener('dragstart', (e) => {
