@@ -67,6 +67,7 @@ export function createInitialState() {
     craftStarted: false,
     fishCaught: 0,
     storageOpened: false,
+    unlockedTech: [],
   };
 }
 
@@ -262,6 +263,7 @@ export function loadState() {
       cat: { ...base.cat, ...(parsed.cat || {}) },
       shopSlots: Array.isArray(parsed.shopSlots) && parsed.shopSlots.length === 4 ? parsed.shopSlots : base.shopSlots,
       orders: Array.isArray(parsed.orders) && parsed.orders.length > 0 ? parsed.orders : pickDailyOrders(parsed.day || 1),
+      unlockedTech: Array.isArray(parsed.unlockedTech) ? parsed.unlockedTech : [],
     };
     applyOfflineProgress(merged);
     return merged;

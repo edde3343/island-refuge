@@ -1,6 +1,6 @@
 import {
   MAP_SIZE, BIOMES, ITEMS, STATIONS, RECIPES, HOUSE_LEVELS,
-  OUTPOSTS, BARTER_OFFERS, FURNITURE_ITEMS, FINAL_REQUIREMENT,
+  OUTPOSTS, BARTER_OFFERS, FURNITURE_ITEMS, FINAL_REQUIREMENT, TECH_TREE,
 } from './data.js';
 import { generateWorld, isInsideSafeZone } from './world.js';
 import {
@@ -1191,6 +1191,65 @@ function openGuideModal() {
 const infoBtnEl = document.getElementById('btn-info');
 if (infoBtnEl) infoBtnEl.onclick = openGuideModal;
 
+function isTechLocked(itemId) {
+  const t = TECH_TREE.find(x => x.id === itemId);
+  if (!t) return null;
+  const unlocked = Array.isArray(state.unlockedTech) && state.unlockedTech.includes(itemId);
+  return unlocked ? null : t;
+}
+
+function openTechModal() {
+  activeTab = 'tech';
+  resetInputState();
+  overlay.classList.add('open');
+  if (!Array.isArray(state.unlockedTech)) state.unlockedTech = [];
+  const branches = [...new Set(TECH_TREE.map(t => t.branch))];
+  const doneCount = TECH_TREE.filter(t => state.unlockedTech.includes(t.id)).length;
+  panelTitle.textContent = `🧪 Ветка изучения (${doneCount}/${TECH_TREE.length}) · 🪙 ${state.coins}`;
+
+  const sectionsHtml = branches.map(branch => {
+    const nodes = TECH_TREE.filter(t => t.branch === branch);
+    const cards = nodes.map(t => {
+      const unlocked = state.unlockedTech.includes(t.id);
+      const canBuy = state.coins >= t.cost;
+      return `<div class="card">
+        <div class="card-title">${t.icon} ${t.name} <button class="info-btn" data-info-item="${t.id}" title="О предмете и рецепте">i</button></div>
+        <div class="card-sub">Станция: <b>${t.station}</b></div>
+        <div class="card-sub">${t.desc}</div>
+        ${unlocked
+          ? `<button class="btn green" disabled>✅ Изучено</button>`
+          : `<button class="btn gold" data-unlock-tech="${t.id}" ${canBuy ? '' : 'disabled'}>Изучить за ${t.cost}🪙</button>`}
+      </div>`;
+    }).join('');
+    return `<div style="margin:10px 0 6px;"><b>▸ ${branch}</b></div><div class="grid-cards">${cards}</div>`;
+  }).join('');
+
+  panelBody.innerHTML = `
+    <div class="card-sub" style="margin-bottom:6px;">Изучайте рецепты за монеты, чтобы открывать их создание на станциях. Нажмите <b>i</b> для просмотра нужных ресурсов.</div>
+    ${sectionsHtml}
+  `;
+
+  panelBody.querySelectorAll('[data-info-item]').forEach(b => {
+    b.onclick = () => openItemInfo(b.dataset.infoItem);
+  });
+  panelBody.querySelectorAll('[data-unlock-tech]').forEach(b => {
+    b.onclick = () => {
+      const t = TECH_TREE.find(x => x.id === b.dataset.unlockTech);
+      if (!t || state.unlockedTech.includes(t.id)) return;
+      if (state.coins < t.cost) { toast('Недостаточно монет для изучения!'); return; }
+      state.coins -= t.cost;
+      state.unlockedTech.push(t.id);
+      sfx.quest();
+      toast(`Изучено: ${t.icon} ${t.name}! Теперь доступно в крафте.`);
+      updateHud();
+      openTechModal();
+    };
+  });
+}
+
+const techBtnEl = document.getElementById('btn-tech');
+if (techBtnEl) techBtnEl.onclick = openTechModal;
+
 function openBackpack() {
   activeTab = 'backpack';
   overlay.classList.add('open');
@@ -1528,11 +1587,15 @@ function renderTab() {
 
     const recs = RECIPES.filter(r => r.station === activeStation).map(r => {
       const outIt = ITEMS[r.out];
-      const ok = canAfford(r.in) && state.craftQueue.length < 4;
+      const lockedTech = isTechLocked(r.out);
+      const ok = !lockedTech && canAfford(r.in) && state.craftQueue.length < 4;
+      const actionBtn = lockedTech
+        ? `<button class="btn gold" data-goto-tech="1">🔒 Изучить (${lockedTech.cost}🪙)</button>`
+        : `<button class="btn green" data-craft="${r.id}" ${ok ? '' : 'disabled'}>В очередь</button>`;
       return `<div class="card">
         <div class="card-title">${outIt.icon} ${outIt.name} ×${r.qty} <button class="info-btn" data-info-item="${r.out}" title="О предмете и рецепте">i</button></div>
         <div class="card-sub">Время: ${r.time}с · ${formatCost(r.in)}</div>
-        <button class="btn green" data-craft="${r.id}" ${ok ? '' : 'disabled'}>В очередь</button>
+        ${actionBtn}
       </div>`;
     }).join('');
 
@@ -1546,6 +1609,9 @@ function renderTab() {
     });
     panelBody.querySelectorAll('[data-info-item]').forEach(b => {
       b.onclick = () => openItemInfo(b.dataset.infoItem);
+    });
+    panelBody.querySelectorAll('[data-goto-tech]').forEach(b => {
+      b.onclick = () => openTechModal();
     });
     panelBody.querySelectorAll('[data-craft]').forEach(b => {
       b.onclick = () => {
