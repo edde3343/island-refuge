@@ -467,3 +467,13 @@ html, body {
   #mobile-actions { bottom: calc(68px + env(safe-area-inset-bottom)); }
   #toasts { bottom: calc(138px + env(safe-area-inset-bottom)); }
 }
+
+/* Обучение не перекрывает кнопки справа; кнопки удобны для пальца */
+@media (max-width: 600px) { #tutorial-banner { right: 62px !important; left: 8px !important; width: auto !important; max-width: none !important; transform: none !important; } }
+#btn-tech, #btn-info, #btn-settings { min-width: 44px; min-height: 44px; }
+/* Текст цели всегда виден */
+#quest-tracker #quest-desc, #quest-tracker #quest-progress { display: block !important; }
+#quest-tracker { max-width: 210px; }
+#tutorial-banner { display: none !important; }
+#guide-arrow { position: fixed; left: 0; top: 0; z-index: 4; pointer-events: none; font-size: 34px; color: #ffd23f; text-shadow: 0 0 3px #000, 0 2px 4px #000; }
+#quest-hint { margin-top: 3px; font-weight: 700; font-size: 12px; color: #ffe9a8; }

@@ -1,0 +1,69 @@
+// Проводник: показывает следующий конкретный шаг и стрелку к нему
+import { ITEMS, RECIPES, STATIONS, OUTPOSTS } from './data.js';
+import { countTotal, countInInventory, getBestToolTier, canAddToInventory } from './state.js';
+
+export function createGuide(state, world) {
+  const arrow = document.createElement('div'); arrow.id = 'guide-arrow'; arrow.textContent = '➤'; document.body.appendChild(arrow);
+  const line = document.createElement('div'); line.id = 'quest-hint'; document.getElementById('quest-tracker').appendChild(line);
+  const at = (id, text) => ({ text, ...world.structures.find(s => s.id === id) });
+  const nearest = list => list.sort((a, b) => Math.hypot(a.x - state.player.x, a.y - state.player.y) - Math.hypot(b.x - state.player.x, b.y - state.player.y))[0];
+
+  function get(id, qty, depth = 0) {
+    const name = ITEMS[id].name, have = countTotal(state, id);
+    const queued = state.craftQueue.filter(j => j.out === id).reduce((s, j) => s + j.qty, 0);
+    if (have + queued >= qty) return queued && have < qty ? at('campfire', `Подожди: делается «${name}»`) : null;
+    const r = RECIPES.find(x => x.out === id);
+    if (r && depth < 6) {
+      const st = STATIONS.find(s => s.id === r.station);
+      if (st.houseReq > state.houseLevel) return at('house', `Для «${name}» нужен дом ур. ${st.houseReq}`);
+      for (const [k, v] of Object.entries(r.in)) { const s = get(k, v, depth + 1); if (s) return s; }
+      return at(r.station === 'smelter' || r.station === 'kiln' ? 'smelter' : 'workbench', `Сделай «${name}»: вкладка «${st.name}»`);
+    }
+    if (id === 'fish') return at('pier', 'Поймай рыбу на причале');
+    if (id === 'herb') return at('garden1', 'Собери травы на грядке');
+    const node = nearest(world.nodes.filter(n => n.respawnTimer <= 0 && n.drop[id] > 0));
+    if (!node) return at('campfire', `Подожди: «${name}» скоро появится`);
+    if (node.tier > getBestToolTier(state)) return tool(node.tier === 2 ? 'copper_pickaxe' : 'wood_pickaxe', depth + 1);
+    if (!canAddToInventory(state, Object.keys(node.drop).find(k => node.drop[k] > 0), 1)) return at('barn', 'Рюкзак полон: на складе нажми «Сложить все ресурсы»');
+    return { x: node.x, y: node.y, text: `Добудь «${name}» ${have}/${qty}` };
+  }
+  function tool(id, depth = 0) {
+    if (countInInventory(state, id)) return null;
+    if (state.storage[id]) return at('barn', `Забери «${ITEMS[id].name}» со склада`);
+    return get(id, 1, depth);
+  }
+
+  function next(i, q) {
+    if (state.player.energy < 5) return at('campfire', 'Нет сил: отдохни у костра');
+    if (i < 2) { const n = nearest(world.nodes.filter(n => n.respawnTimer <= 0 && n.tier <= 1)); return { x: n.x, y: n.y, text: `Подойди: ${n.name}. Жми действие` }; }
+    if (i === 2) return at('pier', 'Иди к причалу и лови рыбу');
+    if (i === 3) return at('campfire', 'Отдохни у костра');
+    if (i === 4) return get('plank', countTotal(state, 'plank') + 1) || at('workbench', 'Сделай предмет');
+    if (i === 5) return at('barn', 'Открой склад');
+    if (q.tool) return tool(q.tool);
+    if (q.outpost) {
+      const o = nearest(OUTPOSTS.filter(o => state.outposts[o.id].level === 0).map(o => ({ ...o }))) || OUTPOSTS[0];
+      if (state.outposts[o.id].guardiansLeft > 0) return { x: o.x, y: o.y, text: 'Победи стражей аванпоста' };
+      for (const [k, v] of Object.entries(o.cost)) { const s = get(k, v); if (s) return s; }
+      return { x: o.x, y: o.y, text: 'Построй аванпост' };
+    }
+    for (const [k, v] of Object.entries(q.need || {})) { const s = get(k, v); if (s) return s; }
+    if (q.furn && state.furniture.length < q.furn) return at('house', state.coins >= 40 ? 'В доме купи уютную вещь' : 'Нужно 40 монет: сдай заказ или продай лишнее');
+    return at('house', q.house ? 'Всё есть: улучши дом' : 'Подай радиосигнал из дома');
+  }
+
+  let shown = '';
+  return function update(i, q, renderer, cam) {
+    const t = q ? next(i, q) : null;
+    arrow.style.display = t ? 'block' : 'none';
+    const text = t ? `👉 ${t.text}` : '';
+    if (text !== shown) line.textContent = shown = text;
+    if (!t) return;
+    const s = renderer.worldToScreen(t.x, t.y, cam), W = renderer.viewW, H = renderer.viewH;
+    const on = s.x > 40 && s.x < W - 40 && s.y > 140 && s.y < H - 140;
+    let x = s.x, y = s.y - 62 + Math.sin(performance.now() / 180) * 6, a = Math.PI / 2;
+    if (!on) { a = Math.atan2(s.y - H / 2, s.x - W / 2); x = W / 2 + Math.cos(a) * W * 0.36; y = H / 2 + Math.sin(a) * H * 0.28; }
+    arrow.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%) rotate(${a}rad)`;
+    Object.assign(arrow.dataset, { x: t.x, y: t.y, px: state.player.x, py: state.player.y });
+  };
+}

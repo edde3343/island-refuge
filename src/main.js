@@ -11,6 +11,7 @@ import {
 } from './state.js';
 import { Renderer } from './renderer.js?v=26';
 import { sfx } from './audio.js';
+import { createGuide } from './guide.js';
 
 const CONTROLS_KEY = 'island_refuge_controls_v1';
 const DEFAULT_CONTROLS = {
@@ -303,8 +304,8 @@ function performMineOrAttack() {
   }
 
   // Строгая проверка ДО добычи: энергия, уровень инструмента, место и вес
-  if (p.energy < 10) {
-    toast('Мало энергии (нужно 10)! Поешь или отдохни у костра.');
+  if (p.energy < 5) {
+    toast('Мало энергии (нужно 5)! Поешь или отдохни у костра.');
     return;
   }
   const toolTier = getBestToolTier(state);
@@ -320,14 +321,14 @@ function performMineOrAttack() {
 
   p.mineAnim = 0.28;
   p.facing = bestNode.x >= p.x ? 1 : -1;
-  p.energy = Math.max(0, p.energy - 10);
+  p.energy = Math.max(0, p.energy - 5);
   bestNode.hp -= 1 + Math.max(0, toolTier - 1);
   bestNode.hitTimer = 0.22;
   sfx.hit();
   spawnSparks(bestNode.x, bestNode.y - 0.3, bestNode.type === 'tree' ? '#b88b5a' : '#ffd266', 8);
 
   if (bestNode.hp <= 0) {
-    bestNode.respawnTimer = 75 + Math.random() * 45;
+    bestNode.respawnTimer = 45 + Math.random() * 25;
     bestNode.hp = bestNode.maxHp;
     state.stats.mined++;
     for (const [itemId, qty] of Object.entries(bestNode.drop)) {
@@ -458,7 +459,7 @@ function performInteract() {
 
   if (near.interact === 'campfire') {
     const hasKettle = countTotal(state, 'campfire_kettle') > 0;
-    const dur = hasKettle ? 16 : 20;
+    const dur = hasKettle ? 6 : 8;
     restMode = 'campfire';
     restTimer = dur;
     restTotal = dur;
@@ -753,6 +754,7 @@ document.getElementById('minimap-wrap').onclick = () => {
   }
 };
 
+let guide;
 const QUESTS = [
   {
     title: '1/9 · Первый шаг',
@@ -830,6 +832,12 @@ const QUESTS = [
     tab: 'outposts',
     hint: () => `Дойди до аванпоста, победи стражей и нажми ${actHint()} для постройки автодобычи.`,
   },
+  { title: 'Медная кирка', desc: 'Открывает железо, золото и лабораторию', tool: 'copper_pickaxe', done: () => getBestToolTier(state) >= 2, coins: 20 },
+  { title: 'Усадьба', desc: 'Дом ур. 3: инженерный стол', house: 3, coins: 40 },
+  { title: 'Железная кирка', desc: 'Добыча втрое быстрее', tool: 'iron_pickaxe', done: () => getBestToolTier(state) >= 3, coins: 40 },
+  { title: 'Исследовательский дом', desc: 'Дом ур. 4: лаборатория', house: 4, coins: 60 },
+  { title: 'Генератор', desc: 'Первая деталь радиостанции', need: { generator: 1 }, done: () => countTotal(state, 'generator') >= 1, coins: 60 },
+  { title: 'Маяк-убежище', desc: 'Дом ур. 5', house: 5, coins: 100 },
   {
     title: '9/9 · Спасение!',
     desc: 'Дом Ур.5 + «Радиосигнал спасения»',
@@ -847,16 +855,28 @@ const QUESTS = [
   },
 ];
 
-function getQuestMaterials(q) {
-  let reqObj = null;
-  if (q.title.startsWith('7/9')) {
-    reqObj = HOUSE_LEVELS[1]?.cost || null;
-  } else if (q.title.startsWith('8/9')) {
-    const nextOp = OUTPOSTS.find(o => (state.outposts[o.id]?.level || 0) === 0) || OUTPOSTS[0];
-    reqObj = nextOp ? nextOp.cost : null;
-  } else if (q.title.startsWith('9/9')) {
-    reqObj = FINAL_REQUIREMENT.items;
+for (const q of QUESTS) {
+  if (q.house) {
+    q.need = HOUSE_LEVELS[q.house - 1].cost;
+    q.furn = HOUSE_LEVELS[q.house - 1].reqFurn;
+    q.done = () => state.houseLevel >= q.house;
+    q.progress = () => `Ур. ${state.houseLevel} / ${q.house}`;
+    q.tab = 'house';
   }
+  if (q.coins) {
+    q.rewardText = `+${q.coins}🪙`;
+    q.reward = () => { state.coins += q.coins; };
+    q.progress ||= () => '';
+    q.hint ||= 'Следуй за жёлтой стрелкой.';
+  }
+}
+Object.assign(QUESTS[6], { house: 2, need: HOUSE_LEVELS[1].cost, furn: HOUSE_LEVELS[1].reqFurn });
+QUESTS[7].outpost = true;
+QUESTS[QUESTS.length - 1].need = FINAL_REQUIREMENT.items;
+QUESTS.forEach((q, n) => { q.title = `${n + 1}/${QUESTS.length} · ${q.title.split('· ').pop()}`; });
+
+function getQuestMaterials(q) {
+  const reqObj = q.outpost ? (OUTPOSTS.find(o => !state.outposts[o.id].level) || OUTPOSTS[0]).cost : q.need;
   if (!reqObj) return [];
   return Object.entries(reqObj).map(([id, need]) => {
     const have = countTotal(state, id);
@@ -890,8 +910,8 @@ function checkQuests() {
   } else {
     const q = QUESTS[state.questStep];
     qt.textContent = `🎯 ${q.title}`;
-    qd.textContent = '';
-    qp.innerHTML = '';
+    qd.textContent = typeof q.desc === 'function' ? q.desc() : q.desc;
+    qp.textContent = q.progress();
   }
 }
 
@@ -1885,6 +1905,8 @@ function loop(ts) {
 
   if (state.started) update(dt);
   renderer.render(state, cam, enemies, particles, popups, dt, inspectInfo);
+  guide ||= createGuide(state, world);
+  guide(state.questStep, QUESTS[state.questStep], renderer, cam);
   requestAnimationFrame(loop);
 }
 
@@ -1900,9 +1922,9 @@ function updateBackgroundTimers(dt) {
     const job = state.craftQueue[0];
     job.remaining -= dt;
     if (job.remaining <= 0) {
-      addToStorage(state, job.out, job.qty);
+      if (ITEMS[job.out].cat !== 'tool' || !addToInventory(state, job.out, job.qty)) addToStorage(state, job.out, job.qty);
       state.stats.crafted += job.qty;
-      toast(`Готово: ${ITEMS[job.out].name} ×${job.qty} (на складе)`);
+      toast(`Готово: ${ITEMS[job.out].name} ×${job.qty} (инструменты в рюкзаке, остальное на складе)`);
       state.craftQueue.shift();
       if (activeTab === 'craft') renderTab();
     }
@@ -1994,7 +2016,7 @@ function update(dt) {
     state.timeOfDay -= 1;
     state.day++;
     state.stats.daysSurvived = state.day;
-    state.orders = pickDailyOrders(state.day);
+    state.orders = pickDailyOrders(state.day, state.houseLevel);
     toast(`Наступил День ${state.day}! Заказы соседей обновлены.`);
   }
 
@@ -2060,7 +2082,7 @@ function update(dt) {
     } else if (Math.hypot(autoMineTarget.x - p.x, autoMineTarget.y - p.y) <= 2.1) {
       moveTarget = null;
       if (p.mineAnim <= 0) {
-        if (p.energy < 10) {
+        if (p.energy < 5) {
           performMineOrAttack();
           autoMineTarget = null;
         } else {
@@ -2099,7 +2121,7 @@ function update(dt) {
     const nightDrain = isInsideSafeZone(p.x, p.y) ? 0.6 : (getCurrentBiomeId() === 'swamp' && !p.lanternOn ? 3.2 : 1.4);
     p.energy = Math.max(0, p.energy - dt * nightDrain);
   } else if (isInsideSafeZone(p.x, p.y)) {
-    p.energy = Math.min(p.maxEnergy, p.energy + dt * 0.45);
+    p.energy = Math.min(p.maxEnergy, p.energy + dt * 2.5);
   } else if (getCurrentBiomeId() === 'swamp' && !p.lanternOn) {
     p.energy = Math.max(0, p.energy - dt * 2.5);
   }
@@ -2228,6 +2250,8 @@ function handlePlayerDefeat() {
     if (s.qty <= 0) state.inventory.splice(i, 1);
   }
   if (Object.keys(lostItems).length > 0) {
+    // Старый мешок не пропадает: объединяем с новым
+    for (const [id, q] of Object.entries(state.lostBag?.items || {})) lostItems[id] = (lostItems[id] || 0) + q;
     state.lostBag = { x: p.x, y: p.y, items: lostItems };
   }
   p.x = 52.5; p.y = 61.5;

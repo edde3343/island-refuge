@@ -71,13 +71,15 @@ export function createInitialState() {
   };
 }
 
-export function pickDailyOrders(daySeed) {
-  const arr = [...ORDER_TEMPLATES];
+export function pickDailyOrders(daySeed, houseLevel = 1) {
+  // Заказы по силам игроку; награда в 1,6 раза выгоднее продажи в лавке
+  const tiers = ['Простой', 'Средний', 'Сложный'].slice(0, houseLevel);
+  const pool = ORDER_TEMPLATES.filter(t => tiers.includes(t.tier));
   const out = [];
   for (let i = 0; i < 3; i++) {
-    const idx = (daySeed * 3 + i * 2) % arr.length;
-    const t = arr[idx];
-    out.push({ ...t, uid: `${t.id}_d${daySeed}_${i}`, done: false });
+    const t = pool[(daySeed * 3 + i) % pool.length];
+    const worth = Object.entries(t.need).reduce((sum, [id, q]) => sum + ITEMS[id].value * q, 0);
+    out.push({ ...t, rewardCoins: Math.ceil(worth * 1.6), uid: `${t.id}_d${daySeed}_${i}`, done: false });
   }
   return out;
 }
@@ -262,7 +264,7 @@ export function loadState() {
       garden: { ...base.garden, ...(parsed.garden || {}) },
       cat: { ...base.cat, ...(parsed.cat || {}) },
       shopSlots: Array.isArray(parsed.shopSlots) && parsed.shopSlots.length === 4 ? parsed.shopSlots : base.shopSlots,
-      orders: Array.isArray(parsed.orders) && parsed.orders.length > 0 ? parsed.orders : pickDailyOrders(parsed.day || 1),
+      orders: Array.isArray(parsed.orders) && parsed.orders.length > 0 ? parsed.orders : pickDailyOrders(parsed.day || 1, parsed.houseLevel || 1),
       unlockedTech: Array.isArray(parsed.unlockedTech) ? parsed.unlockedTech : [],
     };
     applyOfflineProgress(merged);
@@ -283,7 +285,7 @@ export function applyOfflineProgress(state) {
     const job = state.craftQueue[0];
     if (rem >= job.remaining) {
       rem -= job.remaining;
-      addToStorage(state, job.out, job.qty);
+      if (ITEMS[job.out].cat !== 'tool' || !addToInventory(state, job.out, job.qty)) addToStorage(state, job.out, job.qty);
       state.stats.crafted += job.qty;
       state.craftQueue.shift();
     } else {

@@ -126,7 +126,7 @@ export function generateWorld() {
     { id: 'garden1', type: 'garden', x: 56.5, y: 63.5, name: 'Грядка', interact: 'garden' },
     { id: 'pier', type: 'pier', x: 65.5, y: 69.5, name: 'Причал и лодка', interact: 'pier' },
     { id: 'trader', type: 'npc_trader', x: 52.0, y: 65.0, name: 'Меняла', interact: 'market' },
-    { id: 'ferryman', type: 'npc_ferryman', x: 63.5, y: 67.8, name: 'Лодочник', interact: 'ferryman' },
+    { id: 'ferryman', type: 'npc_ferryman', x: 60.0, y: 68.5, name: 'Лодочник', interact: 'ferryman' },
   ];
 
   // Генерация ресурсных нод
@@ -146,6 +146,21 @@ export function generateWorld() {
   addNode('rock', 46, 65, 3, { stone: 2 }, 0, 'Камень');
   addNode('copper', 49, 53, 4, { copper_ore: 1, stone: 1 }, 1, 'Медная жила');
   addNode('shell', 62, 66, 1, { shell: 1, sand: 1 }, 0, 'Ракушки');
+
+  // Запас у базы для первых построек
+  for (const [x, y] of [[45.5, 67.5], [41.5, 62.5]]) addNode('rock', x, y, 3, { stone: 3 }, 0, 'Камень');
+  for (const [x, y] of [[41.5, 51.5], [39.5, 55.5]]) addNode('tree', x, y, 3, { wood: 3, twig: 1 }, 0, 'Сосна');
+  addNode('bush', 50.5, 68.5, 2, { fiber: 3, berries: 1 }, 0, 'Ягодный куст');
+
+  // Гарантированные сюжетные ресурсы: без них финал недостижим
+  const must = [
+    ['crate', [[72.5, 52.5], [76.5, 58.5], [70.5, 48.5]], 3, { electronics: 1 }, 0, 'Старый ящик'],
+    ['sample', [[68.5, 34.5], [74.5, 38.5]], 4, { sample: 1 }, 1, 'Научный контейнер'],
+    ['gold', [[70.5, 28.5], [76.5, 32.5]], 6, { gold_ore: 1, mineral: 1 }, 2, 'Кристальная жила'],
+    ['iron', [[42.5, 32.5], [56.5, 30.5], [44.5, 24.5]], 6, { iron_ore: 1, coal: 1 }, 2, 'Железная жила'],
+  ];
+  for (const [type, spots, hp, drop, tier, name] of must)
+    for (const [x, y] of spots) addNode(type, x, y, hp, drop, tier, name);
 
   for (let y = 6; y < MAP_SIZE - 6; y++) {
     for (let x = 6; x < MAP_SIZE - 6; x++) {
