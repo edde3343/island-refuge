@@ -544,3 +544,32 @@ body.backpack-open #hud-bottom {
 #tutorial-banner { display: none !important; }
 #guide-arrow { position: fixed; left: 0; top: 0; z-index: 4; pointer-events: none; font-size: 30px; opacity: 0.85; color: #ffd23f; text-shadow: 0 0 3px #000, 0 2px 4px #000; }
 #quest-hint { margin-top: 3px; font-weight: 700; font-size: 12px; color: #ffe9a8; }
+
+/* Режим настройки экрана (перетаскивание элементов HUD) */
+#hud-edit-bar {
+  position: fixed; top: calc(12px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+  z-index: 90; display: none; align-items: center; gap: 8px;
+  padding: 6px 12px; white-space: nowrap;
+}
+body.hud-edit-mode #hud-edit-bar { display: flex; }
+body.hud-edit-mode #hud-left,
+body.hud-edit-mode #hud-right,
+body.hud-edit-mode #quest-tracker,
+body.hud-edit-mode #hud-bottom,
+body.hud-edit-mode #mobile-actions,
+body.hud-edit-mode #joystick-zone {
+  outline: 2.5px dashed var(--gold) !important;
+  outline-offset: 2px;
+  cursor: move !important;
+  touch-action: none !important;
+  z-index: 70 !important;
+}
+body.hud-edit-mode #mobile-controls { display: block !important; }
+body.hud-edit-mode #hud-left *,
+body.hud-edit-mode #hud-right *,
+body.hud-edit-mode #quest-tracker *,
+body.hud-edit-mode #hud-bottom *,
+body.hud-edit-mode #mobile-actions * {
+  pointer-events: none;
+}
+

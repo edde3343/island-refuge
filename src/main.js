@@ -1052,6 +1052,14 @@ function openSettings() {
       <div class="kb-grid">${kbRows}</div>
     </div>
     <div class="card" style="margin-bottom:10px;">
+      <div class="card-title">🎛️ Настройка экрана</div>
+      <div class="card-sub">Перетащите любые элементы интерфейса (жизни, цель, пояс, кнопки, джойстик) туда, где вам удобно.</div>
+      <div class="row">
+        <button class="btn gold" id="btn-hud-edit">Настроить экран</button>
+        <button class="btn" id="btn-hud-reset">↺ Сбросить</button>
+      </div>
+    </div>
+    <div class="card" style="margin-bottom:10px;">
       <div class="card-title">📘 Обучение</div>
       <div class="card-sub">Пошаговое обучение основным механикам.</div>
       <div class="row">
@@ -1091,6 +1099,14 @@ function openSettings() {
       openSettings();
     };
   });
+  document.getElementById('btn-hud-edit').onclick = () => {
+    openTab('world');
+    enterHudEditMode();
+  };
+  document.getElementById('btn-hud-reset').onclick = () => {
+    resetHudLayout();
+    toast('Расположение элементов сброшено.');
+  };
   document.getElementById('btn-replay-tut').onclick = () => {
     tutRemaining = 120;
     state.tutorialDone = false;
@@ -1106,6 +1122,120 @@ function openSettings() {
   };
 }
 document.getElementById('btn-settings').onclick = openSettings;
+
+// ---------- НАСТРОЙКА РАСПОЛОЖЕНИЯ HUD (DRAG & DROP) ----------
+const HUD_LAYOUT_KEY = 'island_refuge_hud_layout_v1';
+const HUD_IDS = ['hud-left', 'hud-right', 'quest-tracker', 'hud-bottom', 'mobile-actions', 'joystick-zone'];
+let hudLayout = {};
+let hudEditActive = false;
+
+function loadHudLayout() {
+  try {
+    const raw = localStorage.getItem(HUD_LAYOUT_KEY);
+    hudLayout = raw ? JSON.parse(raw) : {};
+  } catch {
+    hudLayout = {};
+  }
+}
+
+function saveHudLayout() {
+  try { localStorage.setItem(HUD_LAYOUT_KEY, JSON.stringify(hudLayout)); } catch {}
+}
+
+function applyHudLayout() {
+  for (const id of HUD_IDS) {
+    const el = document.getElementById(id);
+    if (!el) continue;
+    const pos = hudLayout[id];
+    if (pos && Number.isFinite(pos.left) && Number.isFinite(pos.top)) {
+      el.style.left = `${Math.max(0, Math.min(window.innerWidth - 40, pos.left))}px`;
+      el.style.top = `${Math.max(0, Math.min(window.innerHeight - 40, pos.top))}px`;
+      el.style.right = 'auto';
+      el.style.bottom = 'auto';
+      el.style.transform = 'none';
+    } else {
+      el.style.left = '';
+      el.style.top = '';
+      el.style.right = '';
+      el.style.bottom = '';
+      el.style.transform = '';
+    }
+  }
+}
+
+function resetHudLayout() {
+  hudLayout = {};
+  try { localStorage.removeItem(HUD_LAYOUT_KEY); } catch {}
+  applyHudLayout();
+}
+
+function ensureHudEditBar() {
+  let bar = document.getElementById('hud-edit-bar');
+  if (bar) return bar;
+  bar = document.createElement('div');
+  bar.id = 'hud-edit-bar';
+  bar.className = 'wood-panel';
+  bar.innerHTML = `<span style="font-size:12px;font-weight:700;">Перетащи блоки</span>
+    <button class="btn green" id="hud-edit-done">✅ Готово</button>
+    <button class="btn" id="hud-edit-reset">↺ Сброс</button>`;
+  document.body.appendChild(bar);
+  document.getElementById('hud-edit-done').onclick = exitHudEditMode;
+  document.getElementById('hud-edit-reset').onclick = () => {
+    resetHudLayout();
+    toast('Позиции сброшены.');
+  };
+  return bar;
+}
+
+function enterHudEditMode() {
+  ensureHudEditBar();
+  hudEditActive = true;
+  document.body.classList.add('hud-edit-mode');
+  resetInputState();
+  toast('Перетащите нужные блоки экрана, затем нажмите «Готово».');
+}
+
+function exitHudEditMode() {
+  hudEditActive = false;
+  document.body.classList.remove('hud-edit-mode');
+  saveHudLayout();
+  toast('Расположение экрана сохранено!');
+}
+
+let activeHudDrag = null;
+for (const id of HUD_IDS) {
+  const el = document.getElementById(id);
+  if (!el) continue;
+  el.addEventListener('pointerdown', (e) => {
+    if (!hudEditActive) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const rect = el.getBoundingClientRect();
+    activeHudDrag = { id, el, dx: e.clientX - rect.left, dy: e.clientY - rect.top };
+    el.setPointerCapture?.(e.pointerId);
+  });
+  el.addEventListener('pointermove', (e) => {
+    if (!hudEditActive || !activeHudDrag || activeHudDrag.id !== id) return;
+    e.preventDefault();
+    const left = Math.max(0, Math.min(window.innerWidth - 40, e.clientX - activeHudDrag.dx));
+    const top = Math.max(0, Math.min(window.innerHeight - 40, e.clientY - activeHudDrag.dy));
+    el.style.left = `${left}px`;
+    el.style.top = `${top}px`;
+    el.style.right = 'auto';
+    el.style.bottom = 'auto';
+    el.style.transform = 'none';
+    hudLayout[id] = { left, top };
+  });
+  el.addEventListener('pointerup', () => {
+    if (activeHudDrag && activeHudDrag.id === id) activeHudDrag = null;
+  });
+  el.addEventListener('pointercancel', () => {
+    if (activeHudDrag && activeHudDrag.id === id) activeHudDrag = null;
+  });
+}
+
+loadHudLayout();
+applyHudLayout();
 
 const CAT_NAMES = {
   res: 'Ресурс',
