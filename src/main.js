@@ -1187,6 +1187,10 @@ function openItemInfo(itemId) {
   if (itemId === 'campfire_kettle') benefitParts.push('Отдых у костра: +25% быстрее (20 → 16с)');
   const extra = benefitParts.length ? `<div class="card-sub"><b>Эффект:</b> ${benefitParts.join(' · ')}</div>` : '';
   const techInfoHtml = techEntry ? `<div class="card-sub" style="margin-top:4px;">💡 <b>Польза:</b> ${techEntry.desc}</div>` : '';
+  const isTrackedCraft = state.trackedGoal && state.trackedGoal.type === 'craft' && state.trackedGoal.id === itemId;
+  const trackCraftBtn = recs.length
+    ? `<div style="margin-top:8px;"><button class="btn ${isTrackedCraft ? 'gold' : 'green'}" id="btn-track-craft">${isTrackedCraft ? '✕ Не вести к крафту' : '🧭 Вести к крафту'}</button></div>`
+    : '';
   activeTab = 'info';
   resetInputState();
   overlay.classList.add('open');
@@ -1199,10 +1203,23 @@ function openItemInfo(itemId) {
       <div class="card-sub">В рюкзаке: <b>${countInInventory(state, itemId)}</b> · На складе: <b>${state.storage[itemId] || 0}</b></div>
       ${extra}
       ${techInfoHtml}
+      ${trackCraftBtn}
     </div>
     ${recHtml}
     ${usedHtml}
   `;
+  const tcBtn = document.getElementById('btn-track-craft');
+  if (tcBtn) tcBtn.onclick = () => {
+    if (isTrackedCraft) {
+      state.trackedGoal = null;
+      toast('Стрелка снова ведёт по основному квесту.');
+    } else {
+      const targetQty = countTotal(state, itemId) + 1;
+      state.trackedGoal = { type: 'craft', id: itemId, qty: targetQty };
+      toast(`Стрелка ведёт к крафту: ${it.icon} ${it.name}!`);
+    }
+    openItemInfo(itemId);
+  };
 }
 
 function openGuideModal() {

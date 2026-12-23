@@ -57,11 +57,15 @@ export function createGuide(state, world) {
 
   function next(i, q) {
     if (state.player.energy < 5) return at('campfire', 'Нет сил: отдохни у костра');
-    // Пользовательская цель («Вести сюда» из аванпоста или дома)
+    // Пользовательская цель («Вести сюда» из аванпоста или крафта)
     if (state.trackedGoal) {
       if (state.trackedGoal.type === 'outpost') {
         const o = OUTPOSTS.find(x => x.id === state.trackedGoal.id);
         const res = o ? guideOutpost(o) : null;
+        if (res) return res;
+        state.trackedGoal = null;
+      } else if (state.trackedGoal.type === 'craft') {
+        const res = get(state.trackedGoal.id, state.trackedGoal.qty || 1);
         if (res) return res;
         state.trackedGoal = null;
       }
