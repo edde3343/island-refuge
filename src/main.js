@@ -1389,7 +1389,7 @@ function updateHud() {
 
   // Пояс быстрого доступа
   const hb = document.getElementById('hotbar');
-  hb.title = 'Пояс быстрого доступа (1–8)';
+  hb.title = 'Пояс быстрого доступа (1–6)';
   hb.innerHTML = '';
   state.hotbar.forEach((itemId, i) => {
     const it = ITEMS[itemId];

@@ -39,7 +39,7 @@ export function createInitialState() {
       stone: 2,
       fiber: 2,
     },
-    hotbar: ['wood_pickaxe', 'berries', 'fish', 'tea', 'fried_fish', 'stew', 'salve', 'lantern'],
+    hotbar: ['wood_pickaxe', 'berries', 'fish', 'tea', 'fried_fish', 'lantern'],
     selectedHotbar: 0,
     craftQueue: [], // [{ recipeId, remaining, total, station, out, qty }]
     outposts: OUTPOSTS.reduce((acc, o) => {
@@ -106,8 +106,16 @@ export function getInventoryWeight(state) {
   return total;
 }
 
+export function isOnBelt(state, itemId) {
+  return Array.isArray(state.hotbar) && state.hotbar.includes(itemId);
+}
+
 export function getInventorySlotsUsed(state) {
-  return state.inventory.length;
+  let used = 0;
+  for (const s of state.inventory) {
+    if (!isOnBelt(state, s.id)) used++;
+  }
+  return used;
 }
 
 export function getBestToolTier(state) {
@@ -136,6 +144,9 @@ export function canAddToInventory(state, itemId, qty = 1, allowOverload = false)
   const curWeight = getInventoryWeight(state);
   if (!allowOverload && curWeight + item.weight * qty > limits.maxWeight) return false;
 
+  // Предметы с пояса не занимают слоты рюкзака
+  if (isOnBelt(state, itemId)) return true;
+
   // Сколько слотов потребуется
   let remaining = qty;
   for (const s of state.inventory) {
@@ -145,7 +156,7 @@ export function canAddToInventory(state, itemId, qty = 1, allowOverload = false)
   }
   if (remaining <= 0) return true;
   const newSlotsNeeded = Math.ceil(remaining / item.maxStack);
-  return state.inventory.length + newSlotsNeeded <= limits.maxSlots;
+  return getInventorySlotsUsed(state) + newSlotsNeeded <= limits.maxSlots;
 }
 
 export function addToInventory(state, itemId, qty = 1) {
@@ -162,8 +173,9 @@ export function addToInventory(state, itemId, qty = 1) {
       remaining -= add;
     }
   }
-  // Затем в новые слоты
-  while (remaining > 0 && state.inventory.length < limits.maxSlots) {
+  // Затем в новые слоты (предметы с пояса не занимают слоты рюкзака)
+  const onBelt = isOnBelt(state, itemId);
+  while (remaining > 0 && (onBelt || getInventorySlotsUsed(state) < limits.maxSlots)) {
     const add = Math.min(remaining, item.maxStack);
     state.inventory.push({ id: itemId, qty: add });
     remaining -= add;
@@ -266,6 +278,7 @@ export function loadState() {
       shopSlots: Array.isArray(parsed.shopSlots) && parsed.shopSlots.length === 4 ? parsed.shopSlots : base.shopSlots,
       orders: Array.isArray(parsed.orders) && parsed.orders.length > 0 ? parsed.orders : pickDailyOrders(parsed.day || 1, parsed.houseLevel || 1),
       unlockedTech: Array.isArray(parsed.unlockedTech) ? parsed.unlockedTech : [],
+      hotbar: base.hotbar,
     };
     applyOfflineProgress(merged);
     return merged;
