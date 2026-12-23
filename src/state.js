@@ -1,5 +1,5 @@
 // Игровое состояние, сохранения, двойной лимит рюкзака, FIFO-очередь крафта и офлайн-прогресс
-import { ITEMS, HOUSE_LEVELS, OUTPOSTS, ORDER_TEMPLATES, BLOCKS } from './data.js';
+import { ITEMS, HOUSE_LEVELS, OUTPOSTS, ORDER_TEMPLATES } from './data.js';
 
 export const SAVE_KEY = 'island_refuge_25d_v1';
 
@@ -70,7 +70,6 @@ export function createInitialState() {
     storageOpened: false,
     unlockedTech: [],
     trackedGoal: null,
-    blocks: [],
   };
 }
 
@@ -315,17 +314,6 @@ export function loadState() {
       orders: Array.isArray(parsed.orders) && parsed.orders.length > 0 ? parsed.orders : pickDailyOrders(parsed.day || 1, parsed.houseLevel || 1),
       unlockedTech: Array.isArray(parsed.unlockedTech) ? parsed.unlockedTech : [],
       hotbar: Array.isArray(parsed.hotbar) && parsed.hotbar.length === 6 ? parsed.hotbar : base.hotbar,
-      blocks: Array.isArray(parsed.blocks)
-        ? parsed.blocks
-            .filter(b => b && BLOCKS[b.type] && Number.isFinite(b.x) && Number.isFinite(b.y) && b.x >= 0 && b.x < 96 && b.y >= 0 && b.y < 96)
-            .map(b => ({
-              id: typeof b.id === 'string' ? b.id : `b_${b.x}_${b.y}`,
-              type: b.type,
-              x: Math.round(b.x * 5) / 5,
-              y: Math.round(b.y * 5) / 5,
-              color: typeof b.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(b.color) ? b.color : BLOCKS[b.type].defaultColor,
-            }))
-        : [],
     };
     applyOfflineProgress(merged);
     return merged;

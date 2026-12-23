@@ -349,25 +349,3 @@ export const TECH_TREE = [
   },
 ];
 
-export const BLOCK_PALETTE = [
-  { hex: '#a87c4f', name: 'Дерево' },
-  { hex: '#6e4627', name: 'Тёмный дуб' },
-  { hex: '#9ea3a8', name: 'Камень' },
-  { hex: '#555e68', name: 'Сланец' },
-  { hex: '#b85a3a', name: 'Кирпич' },
-  { hex: '#4f8a52', name: 'Мох' },
-  { hex: '#3a8b9c', name: 'Бирюза' },
-  { hex: '#d8bc7e', name: 'Песок' },
-  { hex: '#d99e32', name: 'Охра' },
-  { hex: '#3b3734', name: 'Уголь' },
-];
-
-export const BLOCKS = {
-  wood_floor: { id: 'wood_floor', name: 'Пол', icon: '🟫', layer: 'floor', solid: false, height: 0.14, defaultColor: '#a87c4f', cost: { wood: 1 } },
-  wood_wall: { id: 'wood_wall', name: 'Стена дер.', icon: '🪵', layer: 'block', solid: true, height: 0.72, defaultColor: '#6e4627', cost: { wood: 2 } },
-  stone_wall: { id: 'stone_wall', name: 'Стена кам.', icon: '🧱', layer: 'block', solid: true, height: 0.8, defaultColor: '#9ea3a8', cost: { stone: 2 } },
-  fence_post: { id: 'fence_post', name: 'Забор', icon: '🚧', layer: 'block', solid: true, height: 0.42, defaultColor: '#a87c4f', cost: { twig: 2 } },
-  lantern_post: { id: 'lantern_post', name: 'Фонарь', icon: '🏮', layer: 'block', solid: false, height: 0.65, lightRadius: 3.6, defaultColor: '#d99e32', cost: { wood: 1, coal: 1 } },
-};
-
-

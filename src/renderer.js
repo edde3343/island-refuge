@@ -1,13 +1,5 @@
 // 2.5D Canvas-рендер в тёплом иллюстрированном стиле с Y-сортировкой, lightmap и кэшем тайлов
-import { MAP_SIZE, TILE_SIZE, OUTPOSTS, BLOCKS } from './data.js';
-
-function shadeHex(hex, amt) {
-  const num = parseInt((hex || '#a87c4f').slice(1), 16);
-  const r = Math.min(255, Math.max(0, ((num >> 16) & 255) + amt));
-  const g = Math.min(255, Math.max(0, ((num >> 8) & 255) + amt));
-  const b = Math.min(255, Math.max(0, (num & 255) + amt));
-  return `rgb(${r},${g},${b})`;
-}
+import { MAP_SIZE, TILE_SIZE, OUTPOSTS } from './data.js';
 
 const TILE_COLORS = {
   water: '#27889b',
@@ -301,26 +293,6 @@ export class Renderer {
       ctx.stroke();
     }
 
-    // Построенные игроком полы (нижний слой, 1/5 тайла + culling вне экрана)
-    const pad = 1;
-    const minBx = minTx - pad, maxBx = maxTx + pad;
-    const minBy = minTy - pad, maxBy = maxTy + pad;
-    if (Array.isArray(state.blocks) && state.blocks.length > 0) {
-      const sz = TILE_SIZE * cam.zoom * 0.2;
-      for (const b of state.blocks) {
-        if (b.x < minBx || b.x > maxBx || b.y < minBy || b.y > maxBy) continue;
-        const def = BLOCKS[b.type];
-        if (!def || def.layer !== 'floor') continue;
-        const s = this.worldToScreen(b.x + 0.1, b.y + 0.1, cam);
-        const col = b.color || def.defaultColor;
-        ctx.fillStyle = shadeHex(col, 14);
-        ctx.strokeStyle = '#2c1d13';
-        ctx.lineWidth = 0.8;
-        ctx.fillRect(s.x - sz * 0.5, s.y - sz * 0.5, sz, sz);
-        ctx.strokeRect(s.x - sz * 0.5, s.y - sz * 0.5, sz, sz);
-      }
-    }
-
     // Отрисовка Y-отсортированных объектов
     for (const item of drawList) {
       const s = this.worldToScreen(item.obj.x, item.obj.y, cam);
@@ -331,55 +303,6 @@ export class Renderer {
       else if (item.kind === 'lost_bag') this.drawCrate(ctx, s.x, s.y, cam.zoom, true);
       else if (item.kind === 'enemy') this.drawEnemy(ctx, item.obj, s.x, s.y, cam.zoom);
       else if (item.kind === 'player') this.drawPlayer(ctx, item.obj, s.x, s.y, cam.zoom);
-    }
-
-    // Построенные игроком 2.5D-кубики (стены, заборы, фонари — в 5 раз меньше + culling)
-    if (Array.isArray(state.blocks) && state.blocks.length > 0) {
-      const sz = TILE_SIZE * cam.zoom * 0.2;
-      for (const b of state.blocks) {
-        if (b.x < minBx || b.x > maxBx || b.y < minBy || b.y > maxBy) continue;
-        const def = BLOCKS[b.type];
-        if (!def || def.layer !== 'block') continue;
-        const s = this.worldToScreen(b.x + 0.1, b.y + 0.1, cam);
-        const col = b.color || def.defaultColor;
-        const h = sz * (def.height || 0.7);
-        const w = b.type === 'fence_post' ? sz * 0.6 : b.type === 'lantern_post' ? sz * 0.5 : sz;
-        ctx.strokeStyle = '#2c1d13';
-        ctx.lineWidth = 0.9;
-        // Передняя грань
-        ctx.fillStyle = shadeHex(col, -18);
-        ctx.fillRect(s.x - w / 2, s.y - h + sz * 0.25, w, h);
-        ctx.strokeRect(s.x - w / 2, s.y - h + sz * 0.25, w, h);
-        // Верхняя грань
-        ctx.fillStyle = shadeHex(col, 24);
-        ctx.fillRect(s.x - w / 2, s.y - h, w, sz * 0.35);
-        ctx.strokeRect(s.x - w / 2, s.y - h, w, sz * 0.35);
-        if (b.type === 'lantern_post') {
-          ctx.fillStyle = '#ffe066';
-          ctx.beginPath();
-          ctx.arc(s.x, s.y - h, Math.max(2, sz * 0.28), 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-        }
-      }
-    }
-
-    // Призрачный предпросмотр кубика под курсором (ghost preview)
-    if (window.__buildPreview) {
-      const bp = window.__buildPreview;
-      const def = BLOCKS[bp.type];
-      if (def) {
-        const sz = TILE_SIZE * cam.zoom * 0.2;
-        const s = this.worldToScreen(bp.x + 0.1, bp.y + 0.1, cam);
-        ctx.save();
-        ctx.globalAlpha = 0.62;
-        ctx.fillStyle = bp.ok ? (bp.color || def.defaultColor) : '#e04f4f';
-        ctx.strokeStyle = bp.ok ? '#7ee081' : '#ff6b6b';
-        ctx.lineWidth = 2;
-        ctx.fillRect(s.x - sz * 0.5, s.y - sz * 0.5, sz, sz);
-        ctx.strokeRect(s.x - sz * 0.5, s.y - sz * 0.5, sz, sz);
-        ctx.restore();
-      }
     }
 
     // Частицы (искры, дым)
@@ -1572,12 +1495,6 @@ export class Renderer {
     punch(54.0, 60.5, 5.8); // костёр
     punch(48.5, 57.5, 4.4); // окна дома
     punch(56.8, 56.8, 3.6); // печь
-    if (Array.isArray(state.blocks)) {
-      for (const b of state.blocks) {
-        const def = BLOCKS[b.type];
-        if (def && def.lightRadius) punch(b.x + 0.1, b.y + 0.1, def.lightRadius);
-      }
-    }
     punch(state.player.x, state.player.y, lit ? 5.8 : 1.8);
 
     ctx.drawImage(this.lightCanvas, 0, 0, this.viewW, this.viewH);
