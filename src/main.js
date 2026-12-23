@@ -1123,11 +1123,20 @@ function openSettings() {
 }
 document.getElementById('btn-settings').onclick = openSettings;
 
-// ---------- НАСТРОЙКА РАСПОЛОЖЕНИЯ HUD (DRAG & DROP) ----------
+// ---------- НАСТРОЙКА РАСПОЛОЖЕНИЯ HUD (DRAG, МАСШТАБ, ПРОЗРАЧНОСТЬ, СКРЫТИЕ) ----------
 const HUD_LAYOUT_KEY = 'island_refuge_hud_layout_v1';
-const HUD_IDS = ['hud-left', 'hud-right', 'quest-tracker', 'hud-bottom', 'mobile-actions', 'joystick-zone'];
+const HUD_LABELS = {
+  'hud-left': 'Жизни / Энергия',
+  'hud-right': 'Монеты / Карта',
+  'quest-tracker': 'Цель',
+  'hud-bottom': 'Пояс',
+  'mobile-actions': 'Кнопки',
+  'joystick-zone': 'Джойстик',
+};
+const HUD_IDS = Object.keys(HUD_LABELS);
 let hudLayout = {};
 let hudEditActive = false;
+let selectedHudId = 'quest-tracker';
 
 function loadHudLayout() {
   try {
@@ -1146,13 +1155,13 @@ function applyHudLayout() {
   for (const id of HUD_IDS) {
     const el = document.getElementById(id);
     if (!el) continue;
-    const pos = hudLayout[id];
-    if (pos && Number.isFinite(pos.left) && Number.isFinite(pos.top)) {
-      el.style.left = `${Math.max(0, Math.min(window.innerWidth - 40, pos.left))}px`;
-      el.style.top = `${Math.max(0, Math.min(window.innerHeight - 40, pos.top))}px`;
+    const cfg = hudLayout[id] || {};
+    if (Number.isFinite(cfg.left) && Number.isFinite(cfg.top)) {
+      el.style.left = `${Math.max(0, Math.min(window.innerWidth - 40, cfg.left))}px`;
+      el.style.top = `${Math.max(0, Math.min(window.innerHeight - 40, cfg.top))}px`;
       el.style.right = 'auto';
       el.style.bottom = 'auto';
-      el.style.transform = 'none';
+      el.style.transform = '';
     } else {
       el.style.left = '';
       el.style.top = '';
@@ -1160,6 +1169,16 @@ function applyHudLayout() {
       el.style.bottom = '';
       el.style.transform = '';
     }
+    const scale = Number.isFinite(cfg.scale) ? cfg.scale : 1;
+    if (scale !== 1) {
+      el.style.transformOrigin = 'top left';
+      el.style.transform = Number.isFinite(cfg.left) ? `scale(${scale})` : `scale(${scale})`;
+    } else if (Number.isFinite(cfg.left)) {
+      el.style.transform = 'none';
+    }
+    el.style.opacity = Number.isFinite(cfg.opacity) ? String(cfg.opacity) : '';
+    el.classList.toggle('hud-hidden', !!cfg.hidden);
+    el.classList.toggle('hud-selected', hudEditActive && id === selectedHudId);
   }
 }
 
@@ -1167,6 +1186,22 @@ function resetHudLayout() {
   hudLayout = {};
   try { localStorage.removeItem(HUD_LAYOUT_KEY); } catch {}
   applyHudLayout();
+  syncHudEditControls();
+}
+
+function syncHudEditControls() {
+  const lbl = document.getElementById('hud-edit-name');
+  const sIn = document.getElementById('hud-edit-scale');
+  const oIn = document.getElementById('hud-edit-opacity');
+  if (!lbl || !sIn || !oIn) return;
+  const cfg = hudLayout[selectedHudId] || {};
+  lbl.textContent = HUD_LABELS[selectedHudId] || selectedHudId;
+  sIn.value = String(Number.isFinite(cfg.scale) ? cfg.scale : 1);
+  oIn.value = String(Number.isFinite(cfg.opacity) ? cfg.opacity : 1);
+  const sVal = document.getElementById('hud-edit-scale-val');
+  const oVal = document.getElementById('hud-edit-opacity-val');
+  if (sVal) sVal.textContent = `${Math.round(parseFloat(sIn.value) * 100)}%`;
+  if (oVal) oVal.textContent = `${Math.round(parseFloat(oIn.value) * 100)}%`;
 }
 
 function ensureHudEditBar() {
@@ -1175,14 +1210,47 @@ function ensureHudEditBar() {
   bar = document.createElement('div');
   bar.id = 'hud-edit-bar';
   bar.className = 'wood-panel';
-  bar.innerHTML = `<span style="font-size:12px;font-weight:700;">Перетащи блоки</span>
-    <button class="btn green" id="hud-edit-done">✅ Готово</button>
-    <button class="btn" id="hud-edit-reset">↺ Сброс</button>`;
+  bar.innerHTML = `
+    <div class="hud-edit-row">
+      <span id="hud-edit-name" style="color:var(--gold);">Цель</span>
+      <button class="btn danger" id="hud-edit-hide" style="padding:3px 8px;min-height:28px;">🙈 Скрыть</button>
+      <button class="btn" id="hud-edit-showall" style="padding:3px 8px;min-height:28px;">👁 Все</button>
+    </div>
+    <div class="hud-edit-row">
+      <label>Размер <input id="hud-edit-scale" type="range" min="0.5" max="1.3" step="0.05" value="1"> <span id="hud-edit-scale-val">100%</span></label>
+      <label>Прозр. <input id="hud-edit-opacity" type="range" min="0.25" max="1" step="0.05" value="1"> <span id="hud-edit-opacity-val">100%</span></label>
+    </div>
+    <div class="hud-edit-row">
+      <button class="btn green" id="hud-edit-done" style="padding:4px 10px;min-height:30px;">✅ Готово</button>
+      <button class="btn" id="hud-edit-reset" style="padding:4px 10px;min-height:30px;">↺ Сброс</button>
+    </div>`;
   document.body.appendChild(bar);
+  document.getElementById('hud-edit-scale').oninput = (e) => {
+    hudLayout[selectedHudId] = { ...(hudLayout[selectedHudId] || {}), scale: parseFloat(e.target.value) };
+    applyHudLayout();
+    syncHudEditControls();
+  };
+  document.getElementById('hud-edit-opacity').oninput = (e) => {
+    hudLayout[selectedHudId] = { ...(hudLayout[selectedHudId] || {}), opacity: parseFloat(e.target.value) };
+    applyHudLayout();
+    syncHudEditControls();
+  };
+  document.getElementById('hud-edit-hide').onclick = () => {
+    hudLayout[selectedHudId] = { ...(hudLayout[selectedHudId] || {}), hidden: true };
+    applyHudLayout();
+    toast(`Скрыто: ${HUD_LABELS[selectedHudId]}. Нажмите «👁 Все» чтобы вернуть.`);
+  };
+  document.getElementById('hud-edit-showall').onclick = () => {
+    for (const id of HUD_IDS) {
+      if (hudLayout[id]) hudLayout[id].hidden = false;
+    }
+    applyHudLayout();
+    toast('Все блоки снова показаны.');
+  };
   document.getElementById('hud-edit-done').onclick = exitHudEditMode;
   document.getElementById('hud-edit-reset').onclick = () => {
     resetHudLayout();
-    toast('Позиции сброшены.');
+    toast('Позиции и настройки сброшены.');
   };
   return bar;
 }
@@ -1191,15 +1259,18 @@ function enterHudEditMode() {
   ensureHudEditBar();
   hudEditActive = true;
   document.body.classList.add('hud-edit-mode');
+  applyHudLayout();
+  syncHudEditControls();
   resetInputState();
-  toast('Перетащите нужные блоки экрана, затем нажмите «Готово».');
+  toast('Нажмите на блок, чтобы изменить размер, прозрачность или скрыть его.');
 }
 
 function exitHudEditMode() {
   hudEditActive = false;
   document.body.classList.remove('hud-edit-mode');
+  applyHudLayout();
   saveHudLayout();
-  toast('Расположение экрана сохранено!');
+  toast('Настройки экрана сохранены!');
 }
 
 let activeHudDrag = null;
@@ -1210,6 +1281,9 @@ for (const id of HUD_IDS) {
     if (!hudEditActive) return;
     e.preventDefault();
     e.stopPropagation();
+    selectedHudId = id;
+    applyHudLayout();
+    syncHudEditControls();
     const rect = el.getBoundingClientRect();
     activeHudDrag = { id, el, dx: e.clientX - rect.left, dy: e.clientY - rect.top };
     el.setPointerCapture?.(e.pointerId);
@@ -1219,12 +1293,8 @@ for (const id of HUD_IDS) {
     e.preventDefault();
     const left = Math.max(0, Math.min(window.innerWidth - 40, e.clientX - activeHudDrag.dx));
     const top = Math.max(0, Math.min(window.innerHeight - 40, e.clientY - activeHudDrag.dy));
-    el.style.left = `${left}px`;
-    el.style.top = `${top}px`;
-    el.style.right = 'auto';
-    el.style.bottom = 'auto';
-    el.style.transform = 'none';
-    hudLayout[id] = { left, top };
+    hudLayout[id] = { ...(hudLayout[id] || {}), left, top };
+    applyHudLayout();
   });
   el.addEventListener('pointerup', () => {
     if (activeHudDrag && activeHudDrag.id === id) activeHudDrag = null;
