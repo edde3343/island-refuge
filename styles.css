@@ -477,14 +477,16 @@ body.backpack-open #hud-bottom {
     padding: 4px 10px; font-size: 11px; gap: 8px;
   }
   #quest-tracker {
-    top: calc(106px + env(safe-area-inset-top)); left: calc(8px + env(safe-area-inset-left)); right: auto;
-    padding: 5px 9px; max-width: min(195px, calc(100vw - 88px - env(safe-area-inset-left) - env(safe-area-inset-right))); font-size: 10px;
+    top: calc(100px + env(safe-area-inset-top)); left: calc(8px + env(safe-area-inset-left)); right: auto;
+    padding: 4px 8px; max-width: min(210px, calc(100vw - 80px - env(safe-area-inset-left) - env(safe-area-inset-right))); font-size: 10px;
     background: rgba(94, 58, 32, 0.86);
     backdrop-filter: blur(2px);
   }
-  #quest-title { font-size: 11px; }
-  #quest-progress { font-size: 10px; }
-  #btn-drop-heavy { top: calc(170px + env(safe-area-inset-top)); left: calc(8px + env(safe-area-inset-left)); right: auto; }
+  #quest-tracker #quest-desc, #quest-tracker #quest-progress { display: none !important; }
+  #quest-title { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #quest-hint { margin-top: 2px; font-size: 10px; }
+  #fps-badge { display: none; }
+  #btn-drop-heavy { top: calc(154px + env(safe-area-inset-top)); left: calc(8px + env(safe-area-inset-left)); right: auto; }
   #hotbar { gap: 4px; padding: 4px 6px; }
   #joystick-zone { bottom: calc(72px + env(safe-area-inset-bottom)); left: env(safe-area-inset-left); width: 46vw; height: 40dvh; }
   #mobile-actions { bottom: calc(122px + env(safe-area-inset-bottom)); right: calc(14px + env(safe-area-inset-right)); display: flex; gap: 10px; }
