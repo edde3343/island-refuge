@@ -1089,24 +1089,55 @@ const CAT_NAMES = {
   final: 'Деталь спасения',
 };
 
+const ITEM_SOURCES = {
+  wood: 'Сосна (Берег, Сосновая роща), Болотная сосна, Лесной аванпост',
+  twig: 'Доп. ресурс с Сосны (Берег, Сосновая роща)',
+  resin: 'Редкий доп. ресурс с Сосны (Сосновая роща)',
+  berries: 'Ягодный куст (Берег, Сосновая роща), Грядка',
+  fiber: 'Доп. ресурс с Ягодного куста и Болотных трав',
+  herb: 'Болотные травы (Туманные болота), доп. ресурс с Грядки',
+  stone: 'Камни (Берег, Карьер), доп. ресурс с Угольного пласта',
+  coal: 'Угольный пласт (кирка Ур.1+), доп. ресурс с Железной жилы',
+  copper_ore: 'Медная жила (Карьер), Карьерный аванпост, бартер',
+  iron_ore: 'Железная жила (Карьер, кирка Ур.2+), бартер',
+  clay: 'Залежь глины (Туманные болота)',
+  moss: 'Болотная сосна и Залежь глины (Туманные болота)',
+  spore: 'Светящиеся споры (Туманные болота)',
+  sulfur: 'Доп. ресурс со Светящихся спор (Туманные болота)',
+  fish: 'Причал и лодка (справа внизу, нужен 1 своб. слот)',
+  shell: 'Ракушки на берегу',
+  sand: 'Берег (песчаные кучи)',
+  gold_ore: 'Золотая жила (Скалистый утёс, кирка Ур.2+)',
+  mineral: 'Редкий доп. ресурс с Золотой жилы (Скалистый утёс)',
+  sample: 'Научный контейнер (Скалистый утёс, кирка Ур.1+)',
+  relic_iron: 'Лабораторный блокпост (Скалистый утёс)',
+  scrap: 'Заброшенный город',
+  electronics: 'Заброшенный город',
+  battery: 'Заброшенный город',
+  hide: 'Добыча со зверей (волк, кабан, краб)',
+  mushroom: 'Грибы (Сосновая роща)',
+};
+
 function openItemInfo(itemId) {
   const it = ITEMS[itemId];
   if (!it) return;
   const recs = RECIPES.filter(r => r.out === itemId);
   const usedIn = RECIPES.filter(r => r.in && r.in[itemId]);
+  const selfSource = ITEM_SOURCES[itemId];
   const recHtml = recs.length
     ? recs.map(r => {
         const st = STATIONS.find(s => s.id === r.station);
         const stLabel = st ? `${st.icon} ${st.name} (Дом Ур.${st.houseReq})` : r.station;
-        const ing = Object.entries(r.in).map(([k, v]) => {
+        const ingRows = Object.entries(r.in).map(([k, v]) => {
           const have = countTotal(state, k);
-          return `${ITEMS[k]?.icon || ''} ${ITEMS[k]?.name || k}: <b>${have}/${v}</b>`;
-        }).join(' · ');
+          const src = ITEM_SOURCES[k];
+          return `<div class="card-sub" style="margin-top:4px;">${ITEMS[k]?.icon || ''} <b>${ITEMS[k]?.name || k}: ${have}/${v}</b>${src ? `<br><span style="opacity:0.85;">↳ Где добыть: ${src}</span>` : ''}</div>`;
+        }).join('');
         return `<div class="card"><div class="card-title">🛠️ Крафт: ${stLabel}</div>
           <div class="card-sub">Выход: ×${r.qty} · Время: ${r.time}с</div>
-          <div class="card-sub">${ing}</div></div>`;
+          ${ingRows}</div>`;
       }).join('')
-    : `<div class="card"><div class="card-sub">Добывается в мире, на грядке, причале или через бартер/аванпосты.</div></div>`;
+    : `<div class="card"><div class="card-title">📍 Где добыть</div><div class="card-sub">${selfSource || 'Добывается в мире, на грядке, причале или через бартер/аванпосты.'}</div></div>`;
   const usedHtml = usedIn.length
     ? `<div class="card" style="margin-top:8px;"><div class="card-title">🔗 Используется в рецептах</div>
         <div class="card-sub">${usedIn.map(r => `${ITEMS[r.out]?.icon || ''} ${ITEMS[r.out]?.name || r.out}`).join(' · ')}</div></div>`

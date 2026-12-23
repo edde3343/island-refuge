@@ -181,7 +181,7 @@ html, body {
   font-size: 12px; cursor: pointer; touch-action: manipulation;
 }
 .btn:hover:not(:disabled) { background: #a5693d; }
-.btn:disabled {
+.btn:disabled, .btn.green:disabled, .btn.gold:disabled {
   background: #c7b89c; color: #4a3a2a; border-color: #6b5844;
   opacity: 0.85; cursor: not-allowed;
 }
