@@ -1378,15 +1378,17 @@ function updateHud() {
   bagEl.className = over ? 'overload' : '';
   document.getElementById('btn-drop-heavy').style.display = over ? 'block' : 'none';
 
-  // Хотбар
+  // Пояс быстрого доступа
   const hb = document.getElementById('hotbar');
+  hb.title = 'Пояс быстрого доступа (1–8)';
   hb.innerHTML = '';
   state.hotbar.forEach((itemId, i) => {
     const it = ITEMS[itemId];
     const qty = countInInventory(state, itemId);
     const lanternActive = itemId === 'lantern' && state.player.lanternOn;
     const slot = document.createElement('div');
-    slot.className = `hotbar-slot ${i === state.selectedHotbar ? 'active' : ''} ${lanternActive ? 'lantern-on' : ''}`;
+    slot.className = `hotbar-slot ${qty > 0 ? 'has-item' : 'empty'} ${i === state.selectedHotbar ? 'active' : ''} ${lanternActive ? 'lantern-on' : ''}`;
+    if (it) slot.title = qty > 0 ? `${it.name} ×${qty} (на поясе, клавиша ${i + 1})` : `${it.name} (нет в рюкзаке)`;
     slot.innerHTML = `<span class="key">${i + 1}</span><span>${it ? it.icon : ''}</span>${qty > 0 ? `<span class="qty">${qty}</span>` : ''}`;
     slot.onclick = () => useHotbarSlot(i);
     hb.appendChild(slot);

@@ -105,28 +105,58 @@ html, body {
   max-width: 98vw;
 }
 #hotbar {
-  display: flex; gap: 5px; padding: 5px 8px;
+  display: flex; align-items: center; gap: 6px; padding: 6px 12px;
+  background: linear-gradient(180deg, #6e4124 0%, #4e2b16 55%, #381e0f 100%);
+  border: 2.5px solid #1e1109;
+  border-radius: 999px;
+  box-shadow: 0 5px 14px rgba(24, 13, 6, 0.55), inset 0 2px 0 rgba(255, 214, 153, 0.2), inset 0 -2px 0 rgba(0, 0, 0, 0.45);
+  position: relative;
+}
+#hotbar::before {
+  content: '';
+  position: absolute; inset: 3px 8px;
+  border-top: 1px dashed rgba(240, 185, 64, 0.35);
+  border-bottom: 1px dashed rgba(240, 185, 64, 0.35);
+  border-radius: 999px;
+  pointer-events: none;
 }
 .hotbar-slot {
-  width: 44px; height: 44px; border-radius: 8px;
-  background: rgba(246, 235, 212, 0.88); border: 2px solid var(--ink);
+  width: 44px; height: 44px; border-radius: 10px;
+  background: linear-gradient(180deg, rgba(246, 235, 212, 0.94) 0%, rgba(223, 200, 158, 0.94) 100%);
+  border: 2px solid #2c1d13;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 2px 4px rgba(0, 0, 0, 0.35);
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   position: relative; cursor: pointer; font-size: 20px; color: var(--ink);
+  transition: transform 0.12s ease, box-shadow 0.12s ease, opacity 0.12s ease;
+}
+.hotbar-slot.empty {
+  background: rgba(56, 33, 18, 0.55);
+  border-color: rgba(240, 185, 64, 0.22);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.45);
+  opacity: 0.52;
+}
+.hotbar-slot.has-item:hover {
+  transform: translateY(-2px);
 }
 .hotbar-slot.active {
-  background: #fff5dc; box-shadow: 0 0 0 2.5px var(--gold);
-  transform: translateY(-2px);
+  background: linear-gradient(180deg, #fff8e2 0%, #f5dfb0 100%);
+  border-color: var(--gold);
+  box-shadow: 0 0 0 2.5px var(--gold), 0 4px 10px rgba(0, 0, 0, 0.4);
+  transform: translateY(-3px);
+  opacity: 1;
 }
 .hotbar-slot.lantern-on {
   background: #fff3b0;
-  box-shadow: 0 0 10px 2px rgba(240, 185, 64, 0.9), 0 0 0 2px var(--gold);
+  box-shadow: 0 0 12px 2px rgba(240, 185, 64, 0.95), 0 0 0 2px var(--gold);
+  opacity: 1;
 }
 .hotbar-slot .key {
-  position: absolute; top: 1px; left: 3px; font-size: 9px; font-weight: 800; opacity: 0.7;
+  position: absolute; top: 1px; left: 3px; font-size: 9px; font-weight: 800; opacity: 0.72;
 }
 .hotbar-slot .qty {
   position: absolute; bottom: 1px; right: 3px; font-size: 10px; font-weight: 800;
   color: var(--wood-deep);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.7);
 }
 #tabs {
   display: flex; flex-wrap: wrap; justify-content: center; gap: 4px;
