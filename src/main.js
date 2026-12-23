@@ -1125,7 +1125,8 @@ document.getElementById('btn-settings').onclick = openSettings;
 const HUD_LAYOUT_KEY = 'island_refuge_hud_layout_v1';
 const HUD_LABELS = {
   'hud-left': 'Жизни / Энергия',
-  'hud-right': 'Монеты / Карта',
+  'hud-right': 'Карта / Кнопки',
+  'hud-stats': 'Монеты / Рюкзак',
   'quest-tracker': 'Цель',
   'hud-bottom': 'Пояс',
   'mobile-actions': 'Кнопки',
@@ -1918,15 +1919,30 @@ function renderTab() {
       return `<span class="badge">${i === 0 ? '▶ ' : ''}${it.icon} ${it.name}</span>`;
     }).join(' ') || '<span class="card-sub">Очередь пуста</span>';
 
-    const recs = RECIPES.filter(r => r.station === activeStation).map(r => {
+    const curQuest = QUESTS[state.questStep] || null;
+    const questItemIds = new Set();
+    if (state.trackedGoal && state.trackedGoal.type === 'craft') questItemIds.add(state.trackedGoal.id);
+    if (curQuest) {
+      if (curQuest.tool) questItemIds.add(curQuest.tool);
+      if (curQuest.need) Object.keys(curQuest.need).forEach(k => questItemIds.add(k));
+    }
+    const recipePriority = (r) => {
+      if (questItemIds.has(r.out)) return 0;
+      if (!isTechLocked(r.out) && canAfford(r.in)) return 1;
+      return 2;
+    };
+    const recs = RECIPES.filter(r => r.station === activeStation)
+      .sort((a, b) => recipePriority(a) - recipePriority(b))
+      .map(r => {
       const outIt = ITEMS[r.out];
       const lockedTech = isTechLocked(r.out);
+      const isQuestItem = questItemIds.has(r.out);
       const ok = !lockedTech && canAfford(r.in) && state.craftQueue.length < 4;
       const actionBtn = lockedTech
         ? `<button class="btn gold" data-goto-tech="1">🔒 Изучить (${lockedTech.cost}🪙)</button>`
         : `<button class="btn green" data-craft="${r.id}" ${ok ? '' : 'disabled'}>В очередь</button>`;
       return `<div class="card">
-        <div class="card-title">${outIt.icon} ${outIt.name} ×${r.qty} <button class="info-btn" data-info-item="${r.out}" title="О предмете и рецепте">i</button></div>
+        <div class="card-title">${isQuestItem ? '🎯 ' : ''}${outIt.icon} ${outIt.name} ×${r.qty} <button class="info-btn" data-info-item="${r.out}" title="О предмете и рецепте">i</button></div>
         <div class="card-sub">Время: ${r.time}с · ${formatCost(r.in)}</div>
         ${actionBtn}
       </div>`;

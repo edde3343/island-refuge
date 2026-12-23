@@ -515,14 +515,6 @@ body.backpack-open #hud-bottom {
     max-width: none;
     font-size: 11px;
   }
-  #joystick-zone::after {
-    content: '';
-    position: absolute; bottom: 26px; left: 26px;
-    width: 84px; height: 84px; border-radius: 50%;
-    border: 2px dashed rgba(246, 235, 212, 0.35);
-    background: rgba(44, 29, 19, 0.14);
-    pointer-events: none;
-  }
 }
 
 @media (orientation: landscape) and (max-height: 500px) {
@@ -561,6 +553,7 @@ body.backpack-open #hud-bottom {
 body.hud-edit-mode #hud-edit-bar { display: flex; }
 body.hud-edit-mode #hud-left,
 body.hud-edit-mode #hud-right,
+body.hud-edit-mode #hud-stats,
 body.hud-edit-mode #quest-tracker,
 body.hud-edit-mode #hud-bottom,
 body.hud-edit-mode #mobile-actions,
@@ -581,6 +574,7 @@ body.hud-edit-mode .hud-selected {
 body.hud-edit-mode #mobile-controls { display: block !important; }
 body.hud-edit-mode #hud-left *,
 body.hud-edit-mode #hud-right *,
+body.hud-edit-mode #hud-stats *,
 body.hud-edit-mode #quest-tracker *,
 body.hud-edit-mode #hud-bottom *,
 body.hud-edit-mode #mobile-actions * {
