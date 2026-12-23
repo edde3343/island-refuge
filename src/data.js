@@ -89,6 +89,11 @@ export const ITEMS = {
   tea: { id: 'tea', name: 'Травяной чай', icon: '🍵', weight: 250, maxStack: 20, cat: 'food', value: 20, heal: 18, energy: 45 },
   stew: { id: 'stew', name: 'Лесное рагу', icon: '🍲', weight: 550, maxStack: 15, cat: 'food', value: 38, heal: 48, energy: 60 },
   salve: { id: 'salve', name: 'Целебная мазь', icon: '🩹', weight: 200, maxStack: 15, cat: 'food', value: 32, heal: 65, energy: 10 },
+  berry_drink: { id: 'berry_drink', name: 'Ягодный морс', icon: '🧃', weight: 180, maxStack: 20, cat: 'food', value: 18, heal: 8, energy: 22 },
+  mint_infusion: { id: 'mint_infusion', name: 'Мятный настой', icon: '🧉', weight: 200, maxStack: 20, cat: 'food', value: 28, heal: 0, energy: 15, regenSec: 30, regenRate: 2 },
+  energy_bar: { id: 'energy_bar', name: 'Энергобатончик', icon: '🍫', weight: 150, maxStack: 25, cat: 'food', value: 30, heal: 0, energy: 35 },
+  stamina_elixir: { id: 'stamina_elixir', name: 'Бодрящий эликсир', icon: '⚗️', weight: 220, maxStack: 15, cat: 'food', value: 55, heal: 0, energy: 50, buffDiscount: 0.15, buffSec: 120 },
+  grip_wrap: { id: 'grip_wrap', name: 'Точёная рукоять', icon: '🩹', weight: 150, maxStack: 10, cat: 'buff', value: 22, buffDiscount: 0.12, buffSec: 180 },
 
   // Инструменты и экипировка
   wood_pickaxe: { id: 'wood_pickaxe', name: 'Деревянная кирка', icon: '⛏️', weight: 1200, maxStack: 1, cat: 'tool', value: 18, toolTier: 1 },
@@ -96,6 +101,10 @@ export const ITEMS = {
   iron_pickaxe: { id: 'iron_pickaxe', name: 'Железная кирка', icon: '⛏️', weight: 1600, maxStack: 1, cat: 'tool', value: 120, toolTier: 3 },
   leather_armor: { id: 'leather_armor', name: 'Кожаная броня', icon: '🦺', weight: 1800, maxStack: 1, cat: 'armor', value: 95 },
   lantern: { id: 'lantern', name: 'Походный фонарь', icon: '🏮', weight: 550, maxStack: 1, cat: 'tool', value: 40 },
+  leather_gloves: { id: 'leather_gloves', name: 'Кожаные перчатки', icon: '🧤', weight: 300, maxStack: 1, cat: 'gear', value: 48, mineDiscount: 0.10, atkDiscount: 0 },
+  work_bracers: { id: 'work_bracers', name: 'Рабочие наручи', icon: '🦾', weight: 500, maxStack: 1, cat: 'gear', value: 95, mineDiscount: 0.15, atkDiscount: 0.10 },
+  endurance_amulet: { id: 'endurance_amulet', name: 'Амулет стойкости', icon: '📿', weight: 200, maxStack: 1, cat: 'gear', value: 160, mineDiscount: 0.20, atkDiscount: 0.20 },
+  campfire_kettle: { id: 'campfire_kettle', name: 'Чайник у костра', icon: '🫖', weight: 900, maxStack: 1, cat: 'upgrade', value: 65 },
 
   // Финальные детали спасения
   optical_module: { id: 'optical_module', name: 'Оптический модуль', icon: '🔭', weight: 1500, maxStack: 5, cat: 'final', value: 260 },
@@ -119,10 +128,13 @@ export const RECIPES = [
   { id: 'rope', station: 'hand', out: 'rope', qty: 1, time: 3, in: { fiber: 3 } },
   { id: 'wood_pickaxe', station: 'hand', out: 'wood_pickaxe', qty: 1, time: 5, in: { wood: 3, twig: 2 } },
   { id: 'tea', station: 'hand', out: 'tea', qty: 1, time: 4, in: { herb: 2, berries: 1 } },
+  { id: 'berry_drink', station: 'hand', out: 'berry_drink', qty: 1, time: 3, in: { berries: 3, fiber: 1 } },
   { id: 'salve', station: 'hand', out: 'salve', qty: 1, time: 5, in: { herb: 2, moss: 2, resin: 1 } },
 
   // Верстак
   { id: 'plank', station: 'workbench', out: 'plank', qty: 2, time: 4, in: { wood: 2 } },
+  { id: 'grip_wrap', station: 'workbench', out: 'grip_wrap', qty: 1, time: 5, in: { cloth: 1, resin: 1, twig: 2 } },
+  { id: 'campfire_kettle', station: 'workbench', out: 'campfire_kettle', qty: 1, time: 8, in: { copper_ingot: 2, wood: 2 } },
   { id: 'copper_pickaxe', station: 'workbench', out: 'copper_pickaxe', qty: 1, time: 8, in: { plank: 2, copper_ingot: 3, rope: 1 } },
   { id: 'iron_pickaxe', station: 'workbench', out: 'iron_pickaxe', qty: 1, time: 11, in: { plank: 2, iron_ingot: 3, resin: 1 } },
   { id: 'lantern', station: 'workbench', out: 'lantern', qty: 1, time: 7, in: { wood: 2, glass: 1, spore: 1 } },
@@ -139,18 +151,24 @@ export const RECIPES = [
 
   // Ткацкий станок
   { id: 'cloth', station: 'loom', out: 'cloth', qty: 1, time: 6, in: { fiber: 4 } },
+  { id: 'leather_gloves', station: 'loom', out: 'leather_gloves', qty: 1, time: 8, in: { hide: 2, rope: 1 } },
   { id: 'leather_armor', station: 'loom', out: 'leather_armor', qty: 1, time: 12, in: { hide: 3, cloth: 2, rope: 2 } },
 
   // Кухня
   { id: 'stew', station: 'kitchen', out: 'stew', qty: 1, time: 7, in: { mushroom: 2, berries: 2, fish: 1 } },
   { id: 'tea_bulk', station: 'kitchen', out: 'tea', qty: 2, time: 6, in: { herb: 3, berries: 2 } },
+  { id: 'mint_infusion', station: 'kitchen', out: 'mint_infusion', qty: 1, time: 6, in: { herb: 3, mushroom: 1, berries: 1 } },
+  { id: 'energy_bar', station: 'kitchen', out: 'energy_bar', qty: 1, time: 5, in: { berries: 2, fish: 1, mushroom: 2 } },
 
   // Инженерный стол
   { id: 'gear', station: 'engineering', out: 'gear', qty: 1, time: 9, in: { iron_ingot: 1, scrap: 2 } },
   { id: 'wire', station: 'engineering', out: 'wire', qty: 2, time: 6, in: { copper_ingot: 1, resin: 1 } },
+  { id: 'work_bracers', station: 'engineering', out: 'work_bracers', qty: 1, time: 10, in: { hide: 2, copper_ingot: 2, cloth: 1 } },
   { id: 'generator', station: 'engineering', out: 'generator', qty: 1, time: 20, in: { iron_ingot: 4, gear: 3, battery: 2, wire: 4 } },
 
   // Лаборатория
+  { id: 'stamina_elixir', station: 'lab', out: 'stamina_elixir', qty: 1, time: 10, in: { spore: 2, herb: 2, resin: 1 } },
+  { id: 'endurance_amulet', station: 'lab', out: 'endurance_amulet', qty: 1, time: 14, in: { mineral: 1, gold_ingot: 1, rope: 2 } },
   { id: 'optical_module', station: 'lab', out: 'optical_module', qty: 1, time: 20, in: { glass: 3, gold_ingot: 2, mineral: 2, electronics: 2 } },
   { id: 'microchip', station: 'lab', out: 'microchip', qty: 1, time: 16, in: { electronics: 2, wire: 2, relic_iron: 1, sample: 1 } },
 ];

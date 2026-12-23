@@ -457,12 +457,14 @@ function performInteract() {
   if (!near) { performMineOrAttack(); return; }
 
   if (near.interact === 'campfire') {
+    const hasKettle = countTotal(state, 'campfire_kettle') > 0;
+    const dur = hasKettle ? 16 : 20;
     restMode = 'campfire';
-    restTimer = 10;
-    restTotal = 10;
+    restTimer = dur;
+    restTotal = dur;
     state.campfireUsed = true;
     sfx.campfire();
-    toast('Вы греетесь у костра (10 сек)... Не двигайтесь для полного восстановления.');
+    toast(`Вы греетесь у костра (${dur} сек${hasKettle ? ', чайник +25%' : ''})... Не двигайтесь.`);
     spawnSparks(near.x, near.y - 0.5, '#ffd966', 10);
     updateHud();
   } else if (near.interact === 'garden') {
@@ -1381,7 +1383,7 @@ function renderTab() {
           </div>`;
         })() : `<div class="card-sub"><b>Максимальный уровень дома достигнут!</b></div>`}
         <div class="row" style="margin-top:6px;">
-          <button class="btn green" id="btn-rest-bed">🛏️ Прилечь на кровать (5 сек)</button>
+          <button class="btn green" id="btn-rest-bed">🛏️ Прилечь на кровать (10 сек)</button>
           <button class="btn gold" id="btn-rescue-signal" ${canWin ? '' : 'disabled'}>
             📡 Подать «Радиосигнал спасения» (${formatCost(FINAL_REQUIREMENT.items)})
           </button>
@@ -1421,11 +1423,11 @@ function renderTab() {
     const bedBtn = document.getElementById('btn-rest-bed');
     if (bedBtn) bedBtn.onclick = () => {
       restMode = 'bed';
-      restTimer = 5;
-      restTotal = 5;
+      restTimer = 10;
+      restTotal = 10;
       sfx.campfire();
       openTab('world');
-      toast('Вы прилегли на кровать (5 сек)... Не двигайтесь!');
+      toast('Вы прилегли на кровать (10 сек)... Не двигайтесь!');
     };
     const armorBtn = document.getElementById('btn-toggle-armor');
     if (armorBtn) armorBtn.onclick = () => {
