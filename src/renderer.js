@@ -301,10 +301,14 @@ export class Renderer {
       ctx.stroke();
     }
 
-    // Построенные игроком полы (нижний слой, 1/5 тайла)
+    // Построенные игроком полы (нижний слой, 1/5 тайла + culling вне экрана)
+    const pad = 1;
+    const minBx = minTx - pad, maxBx = maxTx + pad;
+    const minBy = minTy - pad, maxBy = maxTy + pad;
     if (Array.isArray(state.blocks) && state.blocks.length > 0) {
       const sz = TILE_SIZE * cam.zoom * 0.2;
       for (const b of state.blocks) {
+        if (b.x < minBx || b.x > maxBx || b.y < minBy || b.y > maxBy) continue;
         const def = BLOCKS[b.type];
         if (!def || def.layer !== 'floor') continue;
         const s = this.worldToScreen(b.x + 0.1, b.y + 0.1, cam);
@@ -329,10 +333,11 @@ export class Renderer {
       else if (item.kind === 'player') this.drawPlayer(ctx, item.obj, s.x, s.y, cam.zoom);
     }
 
-    // Построенные игроком 2.5D-кубики (стены, заборы, фонари — в 5 раз меньше)
+    // Построенные игроком 2.5D-кубики (стены, заборы, фонари — в 5 раз меньше + culling)
     if (Array.isArray(state.blocks) && state.blocks.length > 0) {
       const sz = TILE_SIZE * cam.zoom * 0.2;
       for (const b of state.blocks) {
+        if (b.x < minBx || b.x > maxBx || b.y < minBy || b.y > maxBy) continue;
         const def = BLOCKS[b.type];
         if (!def || def.layer !== 'block') continue;
         const s = this.worldToScreen(b.x + 0.1, b.y + 0.1, cam);
@@ -356,6 +361,24 @@ export class Renderer {
           ctx.fill();
           ctx.stroke();
         }
+      }
+    }
+
+    // Призрачный предпросмотр кубика под курсором (ghost preview)
+    if (window.__buildPreview) {
+      const bp = window.__buildPreview;
+      const def = BLOCKS[bp.type];
+      if (def) {
+        const sz = TILE_SIZE * cam.zoom * 0.2;
+        const s = this.worldToScreen(bp.x + 0.1, bp.y + 0.1, cam);
+        ctx.save();
+        ctx.globalAlpha = 0.62;
+        ctx.fillStyle = bp.ok ? (bp.color || def.defaultColor) : '#e04f4f';
+        ctx.strokeStyle = bp.ok ? '#7ee081' : '#ff6b6b';
+        ctx.lineWidth = 2;
+        ctx.fillRect(s.x - sz * 0.5, s.y - sz * 0.5, sz, sz);
+        ctx.strokeRect(s.x - sz * 0.5, s.y - sz * 0.5, sz, sz);
+        ctx.restore();
       }
     }
 

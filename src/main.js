@@ -10,7 +10,7 @@ import {
   canAddToInventory, addToInventory, removeFromInventory, consumeFromTotal,
   addToStorage, dropHeaviestStack, pickDailyOrders, isOnBelt,
 } from './state.js';
-import { Renderer } from './renderer.js?v=62';
+import { Renderer } from './renderer.js?v=63';
 import { sfx } from './audio.js';
 import { createGuide } from './guide.js';
 
@@ -1477,11 +1477,50 @@ function handleBuildClick(clientX, clientY) {
   return false;
 }
 
+let buildPainting = false;
+let lastBuildKey = '';
+
+function updateBuildPreview(clientX, clientY) {
+  if (!buildMode || hudEditActive || overlay.classList.contains('open')) {
+    window.__buildPreview = null;
+    return;
+  }
+  const rect = canvas.getBoundingClientRect();
+  const wPos = renderer.screenToWorld(clientX - rect.left, clientY - rect.top, cam);
+  const tileX = Math.floor(wPos.x);
+  const tileY = Math.floor(wPos.y);
+  const tx = Math.floor(wPos.x * 5) / 5;
+  const ty = Math.floor(wPos.y * 5) / 5;
+  const def = BLOCKS[selectedBlock];
+  const inBounds = tileX >= 0 && tileX < MAP_SIZE && tileY >= 0 && tileY < MAP_SIZE;
+  const isWater = inBounds && world.tiles[tileY * MAP_SIZE + tileX] === 'water';
+  const sameLayer = def && Array.isArray(state.blocks) && state.blocks.some(b => Math.abs(b.x - tx) < 0.05 && Math.abs(b.y - ty) < 0.05 && BLOCKS[b.type]?.layer === def.layer);
+  const ok = buildMode === 'place' ? (inBounds && !isWater && !sameLayer && canAfford(def?.cost || {})) : inBounds;
+  window.__buildPreview = { x: tx, y: ty, type: selectedBlock, color: selectedBlockColor, ok };
+}
+
 canvas.addEventListener('pointerdown', (e) => {
   if (buildMode) {
+    buildPainting = true;
+    lastBuildKey = '';
+    updateBuildPreview(e.clientX, e.clientY);
     if (handleBuildClick(e.clientX, e.clientY)) e.stopPropagation();
   }
 });
+canvas.addEventListener('pointermove', (e) => {
+  if (!buildMode) { window.__buildPreview = null; return; }
+  updateBuildPreview(e.clientX, e.clientY);
+  if (buildPainting && !hudEditActive && !overlay.classList.contains('open')) {
+    const bp = window.__buildPreview;
+    const key = bp ? `${bp.x}_${bp.y}_${buildMode}` : '';
+    if (key && key !== lastBuildKey) {
+      lastBuildKey = key;
+      handleBuildClick(e.clientX, e.clientY);
+    }
+  }
+});
+window.addEventListener('pointerup', () => { buildPainting = false; lastBuildKey = ''; });
+window.addEventListener('pointercancel', () => { buildPainting = false; lastBuildKey = ''; });
 
 const CAT_NAMES = {
   res: 'Ресурс',
