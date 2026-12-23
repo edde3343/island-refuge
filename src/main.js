@@ -7,7 +7,7 @@ import {
   SAVE_KEY, loadState, saveState, getHouseInfo, getBackpackLimits, getInventoryWeight,
   getInventorySlotsUsed, getBestToolTier, countInInventory, countTotal,
   canAddToInventory, addToInventory, removeFromInventory, consumeFromTotal,
-  addToStorage, dropHeaviestStack, pickDailyOrders,
+  addToStorage, dropHeaviestStack, pickDailyOrders, isOnBelt,
 } from './state.js';
 import { Renderer } from './renderer.js?v=26';
 import { sfx } from './audio.js';
@@ -1298,7 +1298,7 @@ function openBackpack() {
   const slots = getInventorySlotsUsed(state);
   panelTitle.textContent = `🎒 Рюкзак (${slots}/${limits.maxSlots} слотов · ${wKg}/${maxKg} кг)`;
 
-  const tiles = state.inventory.map(s => {
+  const tiles = state.inventory.filter(s => !isOnBelt(state, s.id)).map(s => {
     const it = ITEMS[s.id];
     if (!it) return '';
     const stackKg = ((it.weight * s.qty) / 1000).toFixed(1);
@@ -1375,7 +1375,7 @@ function updateHud() {
   document.getElementById('day-badge').textContent = `${icon} День ${state.day}`;
   document.getElementById('biome-badge').textContent = BIOMES[getCurrentBiomeId()].name.split(' ')[0];
   document.getElementById('fps-badge').textContent = `${fpsVal} FPS`;
-  document.getElementById('coins-text').textContent = `🪙 ${state.coins}`;
+  document.getElementById('coins-text').textContent = `💰 ${state.coins}`;
 
   const limits = getBackpackLimits(state);
   const wKg = (getInventoryWeight(state) / 1000).toFixed(1);
