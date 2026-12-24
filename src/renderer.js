@@ -101,13 +101,16 @@ export class Renderer {
       };
       this.tex[key] = im;
     };
-    loadTex('grass', './assets/tex_grass.jpg?v=77');
-    loadTex('sand', './assets/tex_sand.jpg?v=77');
-    loadTex('path', './assets/tex_path.jpg?v=77');
-    loadTex('water', './assets/tex_water.jpg?v=77');
+    loadTex('grass', './assets/tex_grass.jpg?v=78');
+    loadTex('pine_grass', './assets/tex_pine.jpg?v=78');
+    loadTex('sand', './assets/tex_sand.jpg?v=78');
+    loadTex('path', './assets/tex_path.jpg?v=78');
+    loadTex('water', './assets/tex_water.jpg?v=78');
+    loadTex('shore_strip', './assets/shore_strip.jpg?v=78');
     loadTex('deco_grass', './assets/deco_grass.png?v=77');
+    loadTex('deco_fern', './assets/deco_fern.png?v=78');
     loadTex('deco_path', './assets/deco_path.png?v=77');
-    loadTex('cliff_ledge', './assets/cliff_ledge.png?v=77');
+    loadTex('cliff_ledge', './assets/cliff_ledge.png?v=78');
     loadTex('cliff_corner', './assets/cliff_corner.png?v=77');
 
     this.groundCache = this.buildGroundCache();
@@ -127,7 +130,7 @@ export class Renderer {
     };
 
     const patterns = {};
-    for (const key of ['grass', 'sand', 'path', 'water']) {
+    for (const key of ['grass', 'pine_grass', 'sand', 'path', 'water']) {
       if (this.tex?.[key]?.ready) {
         try { patterns[key] = ctx.createPattern(this.tex[key], 'repeat'); } catch {}
       }
@@ -273,6 +276,10 @@ export class Renderer {
             ctx.globalAlpha = 0.72;
             ctx.drawImage(this.tex.deco_grass, px - w * 0.25, py - h * 0.25, w, h);
             ctx.restore();
+          } else if ((t === 'pine_grass' || t === 'grass') && f > 0.87 && f <= 0.92 && this.tex?.deco_fern?.ready) {
+            const w = pxPerTile * 1.15;
+            const h = w * (this.tex.deco_fern.height / this.tex.deco_fern.width);
+            ctx.drawImage(this.tex.deco_fern, px + (f2 - 0.5) * 6, py - h * 0.35, w, h);
           }
         }
       }
