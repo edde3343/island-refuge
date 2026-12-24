@@ -115,7 +115,7 @@ export class Renderer {
   }
 
   buildGroundCache() {
-    const pxPerTile = 16;
+    const pxPerTile = 32;
     const c = document.createElement('canvas');
     c.width = MAP_SIZE * pxPerTile;
     c.height = MAP_SIZE * pxPerTile;
@@ -318,7 +318,7 @@ export class Renderer {
     ctx.fillRect(0, 0, this.viewW, this.viewH);
 
     // Отрисовка видимой части кэшированной карты
-    const pxPerTile = 16;
+    const pxPerTile = 32;
     const halfW = this.viewW / (2 * TILE_SIZE * cam.zoom) + 2;
     const halfH = this.viewH / (2 * TILE_SIZE * cam.zoom) + 2;
     const minTx = Math.max(0, Math.floor(cam.x - halfW));
@@ -330,6 +330,8 @@ export class Renderer {
     const dstW = (maxTx - minTx) * TILE_SIZE * cam.zoom;
     const dstH = (maxTy - minTy) * TILE_SIZE * cam.zoom;
 
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(
       this.groundCache,
       minTx * pxPerTile,
