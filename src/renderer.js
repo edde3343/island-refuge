@@ -90,6 +90,22 @@ export class Renderer {
     this.lightCanvas = document.createElement('canvas');
     this.lightCtx = this.lightCanvas.getContext('2d');
 
+    this.tex = {};
+    const loadTex = (key, src) => {
+      const im = new Image();
+      im.src = src;
+      im.ready = false;
+      im.onload = () => {
+        im.ready = true;
+        this.groundCache = this.buildGroundCache();
+      };
+      this.tex[key] = im;
+    };
+    loadTex('grass', './assets/tex_grass.jpg');
+    loadTex('sand', './assets/tex_sand.jpg');
+    loadTex('path', './assets/tex_path.jpg');
+    loadTex('water', './assets/tex_water.jpg');
+
     this.groundCache = this.buildGroundCache();
     this.time = 0;
   }
@@ -106,12 +122,20 @@ export class Renderer {
       return h - Math.floor(h);
     };
 
+    const patterns = {};
+    for (const key of ['grass', 'sand', 'path', 'water']) {
+      if (this.tex?.[key]?.ready) {
+        try { patterns[key] = ctx.createPattern(this.tex[key], 'repeat'); } catch {}
+      }
+    }
+    const fillFor = (t) => patterns[t] || TILE_COLORS[t] || '#84a356';
+
     // 1. Базовая заливка тайлов
     for (let y = 0; y < MAP_SIZE; y++) {
       for (let x = 0; x < MAP_SIZE; x++) {
         const idx = y * MAP_SIZE + x;
         const t = this.world.tiles[idx];
-        ctx.fillStyle = TILE_COLORS[t] || '#84a356';
+        ctx.fillStyle = fillFor(t);
         ctx.fillRect(x * pxPerTile, y * pxPerTile, pxPerTile, pxPerTile);
       }
     }
@@ -119,7 +143,7 @@ export class Renderer {
     // 2. Органичное сглаживание краёв (мягкие округлые переходы вместо ступенек)
     const blendOrder = ['sand', 'grass', 'pine_grass', 'swamp_grass', 'path', 'dirt', 'stone_ground'];
     for (const bt of blendOrder) {
-      ctx.fillStyle = TILE_COLORS[bt];
+      ctx.fillStyle = fillFor(bt);
       for (let y = 0; y < MAP_SIZE; y++) {
         for (let x = 0; x < MAP_SIZE; x++) {
           const idx = y * MAP_SIZE + x;
