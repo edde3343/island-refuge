@@ -11,7 +11,7 @@
   <canvas id="gameCanvas"></canvas>
 
   <!-- Верхний левый HUD -->
-  <div id="hud-left" class="wood-panel">
+  <div id="hud-left" class="wood-panel" data-hud-id="status">
     <div id="portrait-frame">
       <img src="./assets/hero_portrait.png" alt="Герой" />
     </div>
@@ -34,14 +34,14 @@
 
   <!-- Верхний правый HUD -->
   <div id="hud-right">
-    <div id="hud-stats" class="wood-panel hud-stats">
+    <div id="hud-stats" class="wood-panel hud-stats" data-hud-id="resources">
       <span id="coins-text">💰 10</span>
       <span id="bag-text">🎒 3/6 · 2.7/18 кг</span>
     </div>
     <button id="btn-tech" class="wood-panel" title="Ветка изучения рецептов (за монеты)">🧪</button>
     <button id="btn-info" class="wood-panel" title="Справочник новичка (где что и как крафтить)">i</button>
     <button id="btn-settings" class="wood-panel" title="Настройки и рестарт">⚙️</button>
-    <div id="minimap-wrap" title="Клик — телепорт домой">
+    <div id="minimap-wrap" title="Клик — телепорт домой" data-hud-id="minimap">
       <canvas id="minimapCanvas" width="84" height="84"></canvas>
     </div>
   </div>
@@ -58,28 +58,28 @@
   </div>
 
   <!-- Трекер цели и обучения -->
-  <div id="quest-tracker" class="wood-panel" title="Нажми для подсказки">
+  <div id="quest-tracker" class="wood-panel" title="Нажми для подсказки" data-hud-id="guide">
     <div id="quest-title">🎯 Цель</div>
     <div id="quest-desc">Добудь 3 ресурса</div>
     <div id="quest-progress">0 / 3</div>
   </div>
 
   <!-- Нижний HUD -->
-  <div id="hud-bottom">
+  <div id="hud-bottom" data-hud-id="hotbar">
     <div id="hotbar" class="wood-panel"></div>
   </div>
 
   <!-- Мобильное управление -->
   <div id="mobile-controls">
-    <div id="joystick-zone"></div>
-    <div id="mobile-actions">
+    <div id="joystick-zone" data-hud-id="joystick"></div>
+    <div id="mobile-actions" data-hud-id="actions">
       <button class="mob-btn" id="mob-run" title="Бег" aria-label="Бег">🏃</button>
       <button class="mob-btn" id="mob-action" title="Действие / Удар" aria-label="Действие">✊</button>
     </div>
   </div>
 
   <!-- Панель вкладок -->
-  <div id="panel-overlay">
+  <div id="panel-overlay" data-ui-menu>
     <div id="panel-card">
       <div id="panel-header">
         <div id="panel-title">Раздел</div>
@@ -92,7 +92,7 @@
   <div id="toasts"></div>
 
   <!-- Стартовый экран -->
-  <div id="splash">
+  <div id="splash" data-ui-menu>
     <div class="splash-box">
       <img class="splash-hero" src="./assets/hero_idle.png" alt="Герой" />
       <h1>ОСТРОВ: Последнее убежище</h1>
@@ -103,7 +103,7 @@
   </div>
 
   <!-- Окно подтверждения (Да / Отмена) -->
-  <div id="confirm-overlay">
+  <div id="confirm-overlay" data-ui-menu>
     <div id="confirm-card" class="wood-panel">
       <div id="confirm-title"></div>
       <div id="confirm-text"></div>
@@ -116,6 +116,7 @@
 
   <script src="./vendor/nipplejs.min.js"></script>
   <script src="/sdk.js"></script>
-  <script type="module" src="./src/main.js?v=65"></script>
+  <script src="./src/ui-layout.js?v=66"></script>
+  <script type="module" src="./src/main.js?v=66"></script>
 </body>
 </html>

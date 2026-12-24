@@ -740,25 +740,38 @@ canvas.addEventListener('pointerdown', (e) => {
 
 // Мобильный джойстик (nipplejs)
 const joyZone = document.getElementById('joystick-zone');
-if (joyZone && window.nipplejs) {
-  const manager = window.nipplejs.create({
+let joyManager = null;
+function initJoystick() {
+  if (!joyZone || !window.nipplejs) return;
+  if (joyManager && typeof joyManager.destroy === 'function') {
+    try { joyManager.destroy(); } catch {}
+    joyManager = null;
+  }
+  joyZone.innerHTML = '';
+  joyManager = window.nipplejs.create({
     zone: joyZone,
     mode: 'dynamic',
     color: '#f6ebd4',
     size: 100,
     multitouch: true,
   });
-  manager.on('move', (_evt, data) => {
+  joyManager.on('move', (_evt, data) => {
     if (!data || !data.vector) return;
+    if (window.UILayout?.isPaused()) {
+      joyVec.x = 0;
+      joyVec.y = 0;
+      return;
+    }
     // nipplejs vector.y положительный вверх, в Canvas — вниз
     joyVec.x = Math.max(-1, Math.min(1, data.vector.x));
     joyVec.y = Math.max(-1, Math.min(1, -data.vector.y));
   });
-  manager.on('end', () => {
+  joyManager.on('end', () => {
     joyVec.x = 0;
     joyVec.y = 0;
   });
 }
+initJoystick();
 let isRunning = false;
 const mobRunBtn = document.getElementById('mob-run');
 if (mobRunBtn) {
@@ -1064,6 +1077,7 @@ function openSettings() {
   activeTab = 'settings';
   resetInputState();
   overlay.classList.add('open');
+  window.UILayout?.setMenuOpen(true);
   panelTitle.textContent = '⚙️ Настройки игры';
 
   const kbRows = Object.keys(ACTION_LABELS).map(act => {
@@ -1106,7 +1120,7 @@ function openSettings() {
       <div class="card-title">🎛️ Настройка экрана</div>
       <div class="card-sub">Перетащите любые элементы интерфейса (жизни, цель, пояс, кнопки, джойстик) туда, где вам удобно.</div>
       <div class="row">
-        <button class="btn gold" id="btn-hud-edit">Настроить экран</button>
+        <button class="btn gold" id="btn-hud-edit">Настроить интерфейс (HUD)</button>
         <button class="btn" id="btn-hud-reset">↺ Сбросить</button>
       </div>
     </div>
@@ -1152,7 +1166,11 @@ function openSettings() {
   });
   document.getElementById('btn-hud-edit').onclick = () => {
     openTab('world');
-    enterHudEditMode();
+    if (window.UILayout?.openEditor) {
+      window.UILayout.openEditor();
+    } else {
+      enterHudEditMode();
+    }
   };
   document.getElementById('btn-hud-reset').onclick = () => {
     resetHudLayout();
@@ -1803,10 +1821,12 @@ function openTab(tab, force = false) {
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
   if (tab === 'world') {
     overlay.classList.remove('open');
+    window.UILayout?.setMenuOpen(false);
     return;
   }
   resetInputState();
   overlay.classList.add('open');
+  window.UILayout?.setMenuOpen(true);
   renderTab();
 }
 
@@ -2315,7 +2335,8 @@ function loop(ts) {
 }
 
 function isGamePaused() {
-  return (overlay && overlay.classList.contains('open')) ||
+  return (window.UILayout && window.UILayout.isPaused()) ||
+    (overlay && overlay.classList.contains('open')) ||
     (confirmOverlay && confirmOverlay.classList.contains('open')) ||
     (splash && splash.style.display !== 'none');
 }
@@ -2372,6 +2393,7 @@ function updateBackgroundTimers(dt) {
 }
 
 function update(dt) {
+  if (window.UILayout?.isPaused()) return;
   // Крафт, аванпосты, лавка и грядка продолжают работать даже в меню
   updateBackgroundTimers(dt);
   if (isGamePaused()) return;
@@ -2693,6 +2715,27 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('resize', () => {
   if (typeof applyHudLayout === 'function') applyHudLayout();
 });
+
+if (window.UILayout?.init) {
+  window.UILayout.init({
+    onPauseChange: (paused) => {
+      if (paused) {
+        gameplayStop();
+      } else if (state.started && !document.hidden && !overlay?.classList.contains('open')) {
+        gameplayStart();
+      }
+    },
+    onResetInput: () => {
+      resetInputState();
+      moveTarget = null;
+      if (typeof isRunning !== 'undefined') isRunning = false;
+      mobRunBtn?.classList.remove('active');
+    },
+    onJoystickMoved: () => {
+      initJoystick();
+    },
+  });
+}
 
 requestAnimationFrame(loop);
 
