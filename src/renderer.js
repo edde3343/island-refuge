@@ -123,164 +123,173 @@ export class Renderer {
     c.width = MAP_SIZE * pxPerTile;
     c.height = MAP_SIZE * pxPerTile;
     const ctx = c.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
 
     const hash = (x, y, s = 1) => {
       const h = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453;
       return h - Math.floor(h);
     };
+    const tileAt = (x, y) => {
+      if (x < 0 || y < 0 || x >= MAP_SIZE || y >= MAP_SIZE) return 'water';
+      return this.world.tiles[y * MAP_SIZE + x];
+    };
 
+    // Создаём паттерны с правильным масштабом (512px -> ~128px, т.е. 4x4 тайла)
     const patterns = {};
-    for (const key of ['grass', 'pine_grass', 'sand', 'path', 'water']) {
-      if (this.tex?.[key]?.ready) {
-        try { patterns[key] = ctx.createPattern(this.tex[key], 'repeat'); } catch {}
+    const makePattern = (key, scale = 0.25) => {
+      const im = this.tex?.[key];
+      if (!im?.ready) return null;
+      try {
+        const p = ctx.createPattern(im, 'repeat');
+        if (p && typeof DOMMatrix !== 'undefined' && p.setTransform) {
+          p.setTransform(new DOMMatrix().scale(scale));
+        }
+        return p;
+      } catch {
+        return null;
       }
-    }
+    };
+    patterns.water = makePattern('water', 0.30);
+    patterns.sand = makePattern('sand', 0.28);
+    patterns.grass = makePattern('grass', 0.26);
+    patterns.pine_grass = makePattern('pine_grass', 0.26);
+    patterns.path = makePattern('path', 0.25);
+
     const fillFor = (t) => patterns[t] || TILE_COLORS[t] || '#84a356';
 
-    // 1. Базовая заливка тайлов
-    for (let y = 0; y < MAP_SIZE; y++) {
-      for (let x = 0; x < MAP_SIZE; x++) {
-        const idx = y * MAP_SIZE + x;
-        const t = this.world.tiles[idx];
-        ctx.fillStyle = fillFor(t);
-        ctx.fillRect(x * pxPerTile, y * pxPerTile, pxPerTile, pxPerTile);
-      }
-    }
+    // Слой 1: Сплошной океан
+    ctx.fillStyle = fillFor('water');
+    ctx.fillRect(0, 0, c.width, c.height);
 
-    // 2. Органичное сглаживание краёв (мягкие округлые переходы вместо ступенек)
-    const blendOrder = ['sand', 'grass', 'pine_grass', 'swamp_grass', 'path', 'dirt', 'stone_ground'];
-    for (const bt of blendOrder) {
-      ctx.fillStyle = fillFor(bt);
+    // Хелпер для рисования мягкого органичного слоя тайлов
+    const drawOrganicLayer = (tileTypes, radiusFactor = 0.72, jitterAmp = 3.5) => {
+      const set = new Set(Array.isArray(tileTypes) ? tileTypes : [tileTypes]);
       for (let y = 0; y < MAP_SIZE; y++) {
         for (let x = 0; x < MAP_SIZE; x++) {
-          const idx = y * MAP_SIZE + x;
-          if (this.world.tiles[idx] !== bt) continue;
+          const t = tileAt(x, y);
+          if (!set.has(t)) continue;
           const cx = x * pxPerTile + pxPerTile * 0.5;
           const cy = y * pxPerTile + pxPerTile * 0.5;
-          const jitter = (hash(x, y, 2) - 0.5) * 3;
+          const jx = (hash(x, y, 11) - 0.5) * jitterAmp;
+          const jy = (hash(x, y, 17) - 0.5) * jitterAmp;
+          ctx.fillStyle = fillFor(t);
           ctx.beginPath();
-          ctx.arc(cx + jitter, cy - jitter * 0.6, pxPerTile * 0.72, 0, Math.PI * 2);
+          ctx.arc(cx + jx, cy + jy, pxPerTile * radiusFactor, 0, Math.PI * 2);
           ctx.fill();
         }
       }
-    }
+    };
 
-    // 3. Пенный контур берега и детали (травинки, камешки, цветочки)
+    // Слой 2: Пена прибоя вокруг суши (рисуется под песком)
+    ctx.fillStyle = 'rgba(244, 251, 252, 0.55)';
     for (let y = 0; y < MAP_SIZE; y++) {
       for (let x = 0; x < MAP_SIZE; x++) {
-        const idx = y * MAP_SIZE + x;
-        const t = this.world.tiles[idx];
-        const f = hash(x, y, 3);
-        const f2 = hash(x, y, 4);
+        if (tileAt(x, y) === 'water') continue;
+        const nearWater =
+          tileAt(x - 1, y) === 'water' || tileAt(x + 1, y) === 'water' ||
+          tileAt(x, y - 1) === 'water' || tileAt(x, y + 1) === 'water';
+        if (!nearWater) continue;
+        const cx = x * pxPerTile + pxPerTile * 0.5;
+        const cy = y * pxPerTile + pxPerTile * 0.5;
+        ctx.beginPath();
+        ctx.arc(cx, cy, pxPerTile * 0.92, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Слой 3: Базовая подложка песка под всей сушей + тёмная кромка воды
+    for (let y = 0; y < MAP_SIZE; y++) {
+      for (let x = 0; x < MAP_SIZE; x++) {
+        if (tileAt(x, y) === 'water') continue;
+        const cx = x * pxPerTile + pxPerTile * 0.5;
+        const cy = y * pxPerTile + pxPerTile * 0.5;
+        if (tileAt(x, y + 1) === 'water') {
+          ctx.fillStyle = 'rgba(92, 68, 42, 0.34)';
+          ctx.beginPath();
+          ctx.arc(cx, cy + 4, pxPerTile * 0.78, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = fillFor('sand');
+        ctx.beginPath();
+        ctx.arc(cx, cy, pxPerTile * 0.76, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Слой 4: Низкие грунты (болото, грязь, асфальт, земля)
+    drawOrganicLayer(['swamp_grass', 'mud', 'asphalt', 'dirt'], 0.74, 3);
+
+    // Слой 5: Луга и хвойный лес
+    drawOrganicLayer('grass', 0.74, 3.5);
+    drawOrganicLayer('pine_grass', 0.74, 3.5);
+
+    // Слой 6: Тропинки с лёгкой тёмной обводкой
+    ctx.fillStyle = 'rgba(112, 78, 40, 0.22)';
+    for (let y = 0; y < MAP_SIZE; y++) {
+      for (let x = 0; x < MAP_SIZE; x++) {
+        if (tileAt(x, y) !== 'path') continue;
+        ctx.beginPath();
+        ctx.arc(x * pxPerTile + pxPerTile * 0.5, y * pxPerTile + pxPerTile * 0.5, pxPerTile * 0.72, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    drawOrganicLayer('path', 0.66, 2.5);
+
+    // Слой 7: Каменистые и скальные плато
+    drawOrganicLayer(['stone_ground', 'cliff_ground'], 0.72, 2);
+
+    // Слой 8: Уступы скал, травяные террасы и декор (папоротник, лужайки)
+    for (let y = 0; y < MAP_SIZE; y++) {
+      for (let x = 0; x < MAP_SIZE; x++) {
+        const t = tileAt(x, y);
         const px = x * pxPerTile;
         const py = y * pxPerTile;
+        const f = hash(x, y, 23);
+        const f2 = hash(x, y, 29);
+        const south = tileAt(x, y + 1);
 
-        if (t === 'sand') {
-          const nearWater =
-            (x > 0 && this.world.tiles[idx - 1] === 'water') ||
-            (x < MAP_SIZE - 1 && this.world.tiles[idx + 1] === 'water') ||
-            (y > 0 && this.world.tiles[idx - MAP_SIZE] === 'water') ||
-            (y < MAP_SIZE - 1 && this.world.tiles[idx + MAP_SIZE] === 'water');
-          if (nearWater) {
-            ctx.fillStyle = 'rgba(255, 248, 228, 0.48)';
-            ctx.beginPath();
-            ctx.arc(px + 8, py + 8, pxPerTile * 0.68, 0, Math.PI * 2);
-            ctx.fill();
-            // Объёмный срез берега над водой (южный край)
-            if (y < MAP_SIZE - 1 && this.world.tiles[idx + MAP_SIZE] === 'water') {
-              ctx.fillStyle = 'rgba(120, 86, 46, 0.32)';
-              ctx.fillRect(px, py + pxPerTile - 3, pxPerTile, 4);
-              ctx.fillStyle = 'rgba(255, 250, 238, 0.55)';
-              ctx.fillRect(px, py + pxPerTile + 1, pxPerTile, 2);
-            }
-          }
-          if (f > 0.78) {
-            ctx.fillStyle = 'rgba(138, 102, 58, 0.24)';
-            ctx.beginPath();
-            ctx.arc(px + 4 + f2 * 8, py + 4 + f * 7, 1.5, 0, Math.PI * 2);
-            ctx.fill();
-          }
-        } else if (t === 'grass' || t === 'pine_grass') {
-          if (f < 0.34) {
-            ctx.strokeStyle = t === 'grass' ? 'rgba(62, 86, 36, 0.38)' : 'rgba(38, 56, 26, 0.42)';
-            ctx.lineWidth = 1.2;
-            const gx = px + 3 + f2 * 9;
-            const gy = py + 6 + f * 8;
-            ctx.beginPath();
-            ctx.moveTo(gx, gy + 3);
-            ctx.lineTo(gx - 2, gy - 1);
-            ctx.moveTo(gx, gy + 3);
-            ctx.lineTo(gx + 1.5, gy - 2);
-            ctx.stroke();
-          } else if (t === 'grass' && f > 0.90) {
-            ctx.fillStyle = f2 > 0.5 ? '#f7e58b' : '#fff7e0';
-            ctx.beginPath();
-            ctx.arc(px + 5 + f2 * 6, py + 5 + (1 - f2) * 6, 1.4, 0, Math.PI * 2);
-            ctx.fill();
-          }
-        } else if (t === 'path' || t === 'dirt') {
-          if (f > 0.70) {
-            ctx.fillStyle = 'rgba(110, 74, 38, 0.16)';
-            ctx.beginPath();
-            ctx.ellipse(px + 4 + f2 * 8, py + 4 + f * 6, 3.2, 2.0, f * 2, 0, Math.PI * 2);
-            ctx.fill();
-          }
-        } else if (t === 'water' && f > 0.84) {
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
-          ctx.fillRect(px + 2 + f2 * 6, py + 6, 6, 1.5);
-        }
+        const isCliff = t === 'cliff_ground' || t === 'stone_ground';
+        const isTurf = t === 'grass' || t === 'pine_grass';
 
-        // 4. Объёмные уступы и террасы (как на референсе CLIFFS & ELEVATION LEDGES)
-        if (y < MAP_SIZE - 1) {
-          const south = this.world.tiles[idx + MAP_SIZE];
-          const isCliff = t === 'cliff_ground' || t === 'stone_ground';
-          const isTurf = t === 'grass' || t === 'pine_grass';
-          if (isCliff && south !== 'cliff_ground' && south !== 'stone_ground') {
-            if (x % 3 === 0 && (this.tex?.cliff_ledge?.ready || this.tex?.cliff_corner?.ready)) {
-              const spr = (x + y) % 2 === 0 && this.tex.cliff_ledge?.ready
-                ? this.tex.cliff_ledge
-                : (this.tex.cliff_corner?.ready ? this.tex.cliff_corner : this.tex.cliff_ledge);
-              const w = pxPerTile * 3.2;
-              const h = w * (spr.height / spr.width);
-              ctx.drawImage(spr, px - pxPerTile * 0.4, py + pxPerTile - h * 0.68, w, h);
-            } else {
-              // Тень от скалы на нижний тайл
-              ctx.fillStyle = 'rgba(36, 22, 12, 0.28)';
-              ctx.fillRect(px, py + pxPerTile, pxPerTile, 5);
-              // Слоистая каменная стенка уступа
-              ctx.fillStyle = t === 'cliff_ground' ? '#6d6259' : '#7f786f';
-              ctx.fillRect(px, py + pxPerTile - 7, pxPerTile, 8);
-              ctx.fillStyle = t === 'cliff_ground' ? '#8c7e70' : '#9c958b';
-              ctx.fillRect(px + 1, py + pxPerTile - 6, 6, 5);
-              ctx.fillRect(px + 9, py + pxPerTile - 6, 6, 4);
-              // Вертикальные трещины и тёмный контур основания
-              ctx.fillStyle = '#3b2c20';
-              ctx.fillRect(px + 7, py + pxPerTile - 7, 1.5, 8);
-              ctx.fillRect(px, py + pxPerTile, pxPerTile, 1.5);
-              // Нависающий дёрн сверху
-              ctx.fillStyle = t === 'cliff_ground' ? '#719147' : '#859c54';
-              ctx.fillRect(px, py + pxPerTile - 8, pxPerTile, 2.5);
-            }
-          } else if (isTurf && (south === 'sand' || south === 'water')) {
-            // Травяная терраса (земляной срез + нависающая трава)
-            ctx.fillStyle = 'rgba(36, 22, 12, 0.20)';
-            ctx.fillRect(px, py + pxPerTile, pxPerTile, 3);
-            ctx.fillStyle = '#7d5a3b';
-            ctx.fillRect(px, py + pxPerTile - 3, pxPerTile, 4);
-            ctx.fillStyle = t === 'grass' ? '#84a356' : '#618244';
-            ctx.fillRect(px, py + pxPerTile - 4, pxPerTile, 2);
-          } else if (t === 'grass' && f > 0.92 && this.tex?.deco_grass?.ready) {
-            const w = pxPerTile * 2.2;
-            const h = w * (this.tex.deco_grass.height / this.tex.deco_grass.width);
-            ctx.save();
-            ctx.globalAlpha = 0.72;
-            ctx.drawImage(this.tex.deco_grass, px - w * 0.25, py - h * 0.25, w, h);
-            ctx.restore();
-          } else if ((t === 'pine_grass' || t === 'grass') && f > 0.87 && f <= 0.92 && this.tex?.deco_fern?.ready) {
-            const w = pxPerTile * 1.15;
-            const h = w * (this.tex.deco_fern.height / this.tex.deco_fern.width);
-            ctx.drawImage(this.tex.deco_fern, px + (f2 - 0.5) * 6, py - h * 0.35, w, h);
+        if (isCliff && south !== 'cliff_ground' && south !== 'stone_ground') {
+          if (x % 3 === 0 && (this.tex?.cliff_ledge?.ready || this.tex?.cliff_corner?.ready)) {
+            const spr = (x + y) % 2 === 0 && this.tex.cliff_ledge?.ready
+              ? this.tex.cliff_ledge
+              : (this.tex.cliff_corner?.ready ? this.tex.cliff_corner : this.tex.cliff_ledge);
+            const w = pxPerTile * 3.1;
+            const h = w * (spr.height / spr.width);
+            ctx.drawImage(spr, px - pxPerTile * 0.4, py + pxPerTile - h * 0.66, w, h);
+          } else {
+            ctx.fillStyle = 'rgba(36, 22, 12, 0.30)';
+            ctx.fillRect(px, py + pxPerTile, pxPerTile, 7);
+            ctx.fillStyle = t === 'cliff_ground' ? '#6d6259' : '#7f786f';
+            ctx.fillRect(px, py + pxPerTile - 11, pxPerTile, 12);
+            ctx.fillStyle = t === 'cliff_ground' ? '#8c7e70' : '#9c958b';
+            ctx.fillRect(px + 2, py + pxPerTile - 9, 12, 8);
+            ctx.fillRect(px + 18, py + pxPerTile - 9, 12, 7);
+            ctx.fillStyle = '#3b2c20';
+            ctx.fillRect(px + 15, py + pxPerTile - 11, 2, 12);
+            ctx.fillRect(px, py + pxPerTile, pxPerTile, 2);
+            ctx.fillStyle = t === 'cliff_ground' ? '#719147' : '#859c54';
+            ctx.fillRect(px, py + pxPerTile - 13, pxPerTile, 4);
           }
+        } else if (isTurf && (south === 'sand' || south === 'water')) {
+          ctx.fillStyle = 'rgba(36, 22, 12, 0.22)';
+          ctx.fillRect(px, py + pxPerTile, pxPerTile, 4);
+          ctx.fillStyle = '#7d5a3b';
+          ctx.fillRect(px, py + pxPerTile - 5, pxPerTile, 6);
+          ctx.fillStyle = t === 'grass' ? '#84a356' : '#618244';
+          ctx.fillRect(px, py + pxPerTile - 6, pxPerTile, 3);
+        } else if (isTurf && f > 0.90 && this.tex?.deco_fern?.ready) {
+          const w = pxPerTile * 1.15;
+          const h = w * (this.tex.deco_fern.height / this.tex.deco_fern.width);
+          ctx.drawImage(this.tex.deco_fern, px + (f2 - 0.5) * 8, py - h * 0.2, w, h);
+        } else if (t === 'grass' && f > 0.84 && f <= 0.90) {
+          ctx.fillStyle = f2 > 0.5 ? '#f7e58b' : '#fff7e0';
+          ctx.beginPath();
+          ctx.arc(px + 8 + f2 * 16, py + 8 + (1 - f2) * 16, 2.2, 0, Math.PI * 2);
+          ctx.fill();
         }
       }
     }
