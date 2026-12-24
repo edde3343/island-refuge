@@ -933,6 +933,20 @@ for (const q of QUESTS) {
     q.progress = () => `Ур. ${state.houseLevel} / ${q.house}`;
     q.tab = 'house';
   }
+  if (q.tool) {
+    const r = RECIPES.find(x => x.out === q.tool);
+    if (r) {
+      q.need = r.in;
+      q.progress = () => {
+        if (q.done()) return '1 / 1';
+        const entries = Object.entries(r.in);
+        const ready = entries.filter(([id, need]) => countTotal(state, id) >= need).length;
+        return `${ready} / ${entries.length} мат.`;
+      };
+    } else {
+      q.progress ||= () => q.done() ? '1 / 1' : '0 / 1';
+    }
+  }
   if (q.coins) {
     q.rewardText = `+${q.coins}🪙`;
     q.reward = () => { state.coins += q.coins; };
