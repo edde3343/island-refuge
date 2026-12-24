@@ -314,7 +314,11 @@ export function loadState() {
       orders: Array.isArray(parsed.orders) && parsed.orders.length > 0 ? parsed.orders : pickDailyOrders(parsed.day || 1, parsed.houseLevel || 1),
       unlockedTech: Array.isArray(parsed.unlockedTech) ? parsed.unlockedTech : [],
       hotbar: Array.isArray(parsed.hotbar) && parsed.hotbar.length === 6 ? parsed.hotbar : base.hotbar,
+      questIronMigrated: true,
     };
+    if (!parsed.questIronMigrated && Number.isFinite(merged.questStep) && merged.questStep >= 11) {
+      merged.questStep += 1;
+    }
     applyOfflineProgress(merged);
     return merged;
   } catch (e) {
