@@ -2130,15 +2130,57 @@ function renderTab() {
         </div>`
       : `<div class="card" style="margin-bottom:10px;"><div class="card-title">⛵ Лодочник</div><div class="card-sub">Потерянных мешков сейчас нет.</div></div>`;
 
+    const upList = Array.isArray(state.shopUpgrades) ? state.shopUpgrades : [];
+    const shopUpgradesDefs = [
+      { id: 'bag_slots', icon: '🎒', name: '+2 слота рюкзака', desc: 'Навсегда расширяет вместимость рюкзака.', cost: 80 },
+      { id: 'bag_weight', icon: '⚖️', name: '+6 кг грузоподъёмности', desc: 'Можно нести больше ресурсов.', cost: 100 },
+      { id: 'big_lantern', icon: '🔦', name: 'Большой фонарь', desc: 'Топливо фонаря расходуется в 2 раза медленнее.', cost: 60 },
+      { id: 'decor_wreath', icon: '🌿', name: 'Венок из трав', desc: 'Украшение дома (засчитывается в уют).', cost: 40, furn: true },
+      { id: 'decor_vase', icon: '🏺', name: 'Глиняная ваза', desc: 'Украшение дома (засчитывается в уют).', cost: 40, furn: true },
+      { id: 'decor_banner', icon: '🚩', name: 'Уютное знамя', desc: 'Украшение дома (засчитывается в уют).', cost: 40, furn: true },
+    ];
+    const upgradesHtml = shopUpgradesDefs.map(u => {
+      const owned = upList.includes(u.id);
+      return `<div class="card">
+        <div class="card-title">${u.icon} ${u.name}</div>
+        <div class="card-sub">${u.desc}</div>
+        ${owned
+          ? `<button class="btn green" disabled>✅ Куплено</button>`
+          : `<button class="btn gold" data-buy-upgrade="${u.id}" ${state.coins >= u.cost ? '' : 'disabled'}>Купить за ${u.cost}🪙</button>`}
+      </div>`;
+    }).join('');
+
     panelBody.innerHTML = `<div class="row" style="margin-bottom:10px;">
         <button class="btn gold" id="tab-to-market">Рынок</button>
         <button class="btn" id="tab-to-orders">Заказы соседей</button>
       </div>
       ${ferryHtml}
+      <div style="margin:6px 0;"><b>Разовые покупки (за монеты)</b></div>
+      <div class="grid-cards" style="margin-bottom:12px;">${upgradesHtml}</div>
       <div style="margin:6px 0;"><b>NPC-меняла (обмен без монет)</b></div>
       <div class="grid-cards" style="margin-bottom:12px;">${barterHtml}</div>
       <div style="margin:6px 0;"><b>Моя лавка (4 слота)</b></div>
       <div class="grid-cards">${shopHtml}</div>`;
+    panelBody.querySelectorAll('[data-buy-upgrade]').forEach(b => {
+      b.onclick = () => {
+        const u = shopUpgradesDefs.find(x => x.id === b.dataset.buyUpgrade);
+        if (!u) return;
+        if (!Array.isArray(state.shopUpgrades)) state.shopUpgrades = [];
+        if (state.shopUpgrades.includes(u.id)) return;
+        if (state.coins < u.cost) { toast('Недостаточно монет!'); return; }
+        state.coins -= u.cost;
+        state.shopUpgrades.push(u.id);
+        if (u.furn) {
+          if (!Array.isArray(state.furniture)) state.furniture = [];
+          if (!state.furniture.includes(u.id)) state.furniture.push(u.id);
+        }
+        sfx.quest();
+        toast(`Куплено: ${u.icon} ${u.name}!`);
+        safeSave();
+        renderTab();
+        updateHud();
+      };
+    });
     document.getElementById('tab-to-orders').onclick = () => openTab('orders', true);
 
     const fc = document.getElementById('btn-ferry-coins');
@@ -2575,7 +2617,8 @@ function update(dt) {
   } else if (isNightTime) {
     const isLit = p.lanternOn && (p.lanternFuel ?? 100) > 0;
     if (isLit) {
-      p.lanternFuel = Math.max(0, (p.lanternFuel ?? 100) - dt * 0.5);
+      const drainRate = Array.isArray(state.shopUpgrades) && state.shopUpgrades.includes('big_lantern') ? 0.25 : 0.5;
+      p.lanternFuel = Math.max(0, (p.lanternFuel ?? 100) - dt * drainRate);
       if (p.lanternFuel <= 0) {
         p.lanternOn = false;
         toast('Фонарь погас! Заправьте его смолой, углём или спорой.');

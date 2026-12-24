@@ -93,9 +93,12 @@ export function getHouseInfo(state) {
 export function getBackpackLimits(state) {
   const h = getHouseInfo(state);
   const armorBonus = state.player.armorEquipped ? 6000 : 0;
+  const up = Array.isArray(state.shopUpgrades) ? state.shopUpgrades : [];
+  const slotBonus = up.includes('bag_slots') ? 2 : 0;
+  const weightBonus = up.includes('bag_weight') ? 6000 : 0;
   return {
-    maxSlots: h.slots,
-    maxWeight: h.maxWeight + armorBonus,
+    maxSlots: h.slots + slotBonus,
+    maxWeight: h.maxWeight + armorBonus + weightBonus,
   };
 }
 
@@ -314,6 +317,7 @@ export function loadState() {
       orders: Array.isArray(parsed.orders) && parsed.orders.length > 0 ? parsed.orders : pickDailyOrders(parsed.day || 1, parsed.houseLevel || 1),
       unlockedTech: Array.isArray(parsed.unlockedTech) ? parsed.unlockedTech : [],
       hotbar: Array.isArray(parsed.hotbar) && parsed.hotbar.length === 6 ? parsed.hotbar : base.hotbar,
+      shopUpgrades: Array.isArray(parsed.shopUpgrades) ? parsed.shopUpgrades : [],
       questIronMigrated: true,
     };
     if (!parsed.questIronMigrated && Number.isFinite(merged.questStep) && merged.questStep >= 11) {
