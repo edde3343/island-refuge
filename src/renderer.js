@@ -2,17 +2,17 @@
 import { MAP_SIZE, TILE_SIZE, OUTPOSTS } from './data.js';
 
 const TILE_COLORS = {
-  water: '#27889b',
-  sand: '#e3cf9a',
-  grass: '#7ba656',
-  pine_grass: '#528044',
-  path: '#c4a472',
-  stone_ground: '#8f8b81',
-  swamp_grass: '#4c6a54',
-  mud: '#5c5243',
-  asphalt: '#6a6663',
-  dirt: '#8a7659',
-  cliff_ground: '#5d6773',
+  water: '#5aa6ad',
+  sand: '#e6cf9b',
+  grass: '#84a356',
+  pine_grass: '#618244',
+  path: '#d6b57f',
+  stone_ground: '#959187',
+  swamp_grass: '#577355',
+  mud: '#665642',
+  asphalt: '#6e6a64',
+  dirt: '#9c805d',
+  cliff_ground: '#6a7178',
 };
 
 export class Renderer {
@@ -97,26 +97,49 @@ export class Renderer {
     c.height = MAP_SIZE * pxPerTile;
     const ctx = c.getContext('2d');
 
+    const hash = (x, y, s = 1) => {
+      const h = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453;
+      return h - Math.floor(h);
+    };
+
+    // 1. Базовая заливка тайлов
     for (let y = 0; y < MAP_SIZE; y++) {
       for (let x = 0; x < MAP_SIZE; x++) {
         const idx = y * MAP_SIZE + x;
         const t = this.world.tiles[idx];
-        ctx.fillStyle = TILE_COLORS[t] || '#7ba656';
+        ctx.fillStyle = TILE_COLORS[t] || '#84a356';
         ctx.fillRect(x * pxPerTile, y * pxPerTile, pxPerTile, pxPerTile);
+      }
+    }
 
-        // Лёгкая фактура травы/песка/камня
-        const h = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
-        const f = h - Math.floor(h);
-        if (t !== 'water' && f > 0.72) {
-          ctx.fillStyle = t === 'path' || t === 'sand' ? 'rgba(94,58,32,0.12)' : 'rgba(44,29,19,0.10)';
-          ctx.fillRect(x * pxPerTile + 3, y * pxPerTile + 4, 4, 3);
-        } else if (t === 'grass' || t === 'pine_grass') {
-          if (f < 0.25) {
-            ctx.fillStyle = 'rgba(246,235,212,0.10)';
-            ctx.fillRect(x * pxPerTile + 8, y * pxPerTile + 9, 3, 2);
-          }
+    // 2. Органичное сглаживание краёв (мягкие округлые переходы вместо ступенек)
+    const blendOrder = ['sand', 'grass', 'pine_grass', 'swamp_grass', 'path', 'dirt', 'stone_ground'];
+    for (const bt of blendOrder) {
+      ctx.fillStyle = TILE_COLORS[bt];
+      for (let y = 0; y < MAP_SIZE; y++) {
+        for (let x = 0; x < MAP_SIZE; x++) {
+          const idx = y * MAP_SIZE + x;
+          if (this.world.tiles[idx] !== bt) continue;
+          const cx = x * pxPerTile + pxPerTile * 0.5;
+          const cy = y * pxPerTile + pxPerTile * 0.5;
+          const jitter = (hash(x, y, 2) - 0.5) * 3;
+          ctx.beginPath();
+          ctx.arc(cx + jitter, cy - jitter * 0.6, pxPerTile * 0.72, 0, Math.PI * 2);
+          ctx.fill();
         }
-        // Тёплый контур берега
+      }
+    }
+
+    // 3. Пенный контур берега и детали (травинки, камешки, цветочки)
+    for (let y = 0; y < MAP_SIZE; y++) {
+      for (let x = 0; x < MAP_SIZE; x++) {
+        const idx = y * MAP_SIZE + x;
+        const t = this.world.tiles[idx];
+        const f = hash(x, y, 3);
+        const f2 = hash(x, y, 4);
+        const px = x * pxPerTile;
+        const py = y * pxPerTile;
+
         if (t === 'sand') {
           const nearWater =
             (x > 0 && this.world.tiles[idx - 1] === 'water') ||
@@ -124,9 +147,45 @@ export class Renderer {
             (y > 0 && this.world.tiles[idx - MAP_SIZE] === 'water') ||
             (y < MAP_SIZE - 1 && this.world.tiles[idx + MAP_SIZE] === 'water');
           if (nearWater) {
-            ctx.fillStyle = 'rgba(246,235,212,0.45)';
-            ctx.fillRect(x * pxPerTile, y * pxPerTile, pxPerTile, pxPerTile);
+            ctx.fillStyle = 'rgba(255, 248, 228, 0.48)';
+            ctx.beginPath();
+            ctx.arc(px + 8, py + 8, pxPerTile * 0.68, 0, Math.PI * 2);
+            ctx.fill();
           }
+          if (f > 0.78) {
+            ctx.fillStyle = 'rgba(138, 102, 58, 0.24)';
+            ctx.beginPath();
+            ctx.arc(px + 4 + f2 * 8, py + 4 + f * 7, 1.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else if (t === 'grass' || t === 'pine_grass') {
+          if (f < 0.34) {
+            ctx.strokeStyle = t === 'grass' ? 'rgba(62, 86, 36, 0.38)' : 'rgba(38, 56, 26, 0.42)';
+            ctx.lineWidth = 1.2;
+            const gx = px + 3 + f2 * 9;
+            const gy = py + 6 + f * 8;
+            ctx.beginPath();
+            ctx.moveTo(gx, gy + 3);
+            ctx.lineTo(gx - 2, gy - 1);
+            ctx.moveTo(gx, gy + 3);
+            ctx.lineTo(gx + 1.5, gy - 2);
+            ctx.stroke();
+          } else if (t === 'grass' && f > 0.90) {
+            ctx.fillStyle = f2 > 0.5 ? '#f7e58b' : '#fff7e0';
+            ctx.beginPath();
+            ctx.arc(px + 5 + f2 * 6, py + 5 + (1 - f2) * 6, 1.4, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else if (t === 'path' || t === 'dirt') {
+          if (f > 0.70) {
+            ctx.fillStyle = 'rgba(110, 74, 38, 0.16)';
+            ctx.beginPath();
+            ctx.ellipse(px + 4 + f2 * 8, py + 4 + f * 6, 3.2, 2.0, f * 2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else if (t === 'water' && f > 0.84) {
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+          ctx.fillRect(px + 2 + f2 * 6, py + 6, 6, 1.5);
         }
       }
     }
