@@ -179,6 +179,13 @@ export class Renderer {
             ctx.beginPath();
             ctx.arc(px + 8, py + 8, pxPerTile * 0.68, 0, Math.PI * 2);
             ctx.fill();
+            // Объёмный срез берега над водой (южный край)
+            if (y < MAP_SIZE - 1 && this.world.tiles[idx + MAP_SIZE] === 'water') {
+              ctx.fillStyle = 'rgba(120, 86, 46, 0.32)';
+              ctx.fillRect(px, py + pxPerTile - 3, pxPerTile, 4);
+              ctx.fillStyle = 'rgba(255, 250, 238, 0.55)';
+              ctx.fillRect(px, py + pxPerTile + 1, pxPerTile, 2);
+            }
           }
           if (f > 0.78) {
             ctx.fillStyle = 'rgba(138, 102, 58, 0.24)';
@@ -453,9 +460,14 @@ export class Renderer {
   }
 
   drawShadow(ctx, x, y, rx, ry) {
-    ctx.fillStyle = 'rgba(44, 29, 19, 0.28)';
+    // Мягкая направленная тень (солнце сверху-слева) + плотная контактная тень для объёма 2.5D
+    ctx.fillStyle = 'rgba(36, 22, 12, 0.16)';
     ctx.beginPath();
-    ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+    ctx.ellipse(x + rx * 0.2, y + ry * 0.24, rx * 1.18, ry * 1.08, 0.08, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(36, 22, 12, 0.34)';
+    ctx.beginPath();
+    ctx.ellipse(x, y, rx * 0.92, ry * 0.88, 0, 0, Math.PI * 2);
     ctx.fill();
   }
 
