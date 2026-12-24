@@ -1,17 +1,17 @@
 import {
   MAP_SIZE, BIOMES, ITEMS, STATIONS, RECIPES, HOUSE_LEVELS,
   OUTPOSTS, BARTER_OFFERS, FURNITURE_ITEMS, FINAL_REQUIREMENT, TECH_TREE,
-} from './data.js';
-import { generateWorld, isInsideSafeZone } from './world.js';
+} from './data.js?v=83';
+import { generateWorld, isInsideSafeZone } from './world.js?v=83';
 import {
   SAVE_KEY, loadState, saveState, getHouseInfo, getBackpackLimits, getInventoryWeight,
   getInventorySlotsUsed, getBestToolTier, countInInventory, countTotal,
   canAddToInventory, addToInventory, removeFromInventory, consumeFromTotal,
   addToStorage, dropHeaviestStack, pickDailyOrders, isOnBelt,
-} from './state.js';
-import { Renderer } from './renderer.js?v=82';
+} from './state.js?v=83';
+import { Renderer } from './renderer.js?v=83';
 import { sfx } from './audio.js';
-import { createGuide } from './guide.js';
+import { createGuide } from './guide.js?v=83';
 import {
   isYandexAvailable, isPlayerAuthorized, initYandexSDK,
   signalGameReady, gameplayStart, gameplayStop,
