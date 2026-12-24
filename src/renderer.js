@@ -81,6 +81,10 @@ export class Renderer {
       gold: loadSpr('./assets/gold_ore.png'),
       coal: loadSpr('./assets/coal.png'),
       iron: loadSpr('./assets/iron_ore.png'),
+      copper: loadSpr('./assets/copper_ore.png'),
+      crate: loadSpr('./assets/crate.png'),
+      mushroom: loadSpr('./assets/mushroom.png'),
+      shell: loadSpr('./assets/shell.png'),
     };
 
     this.lightCanvas = document.createElement('canvas');
@@ -1089,6 +1093,11 @@ export class Renderer {
       ctx.lineWidth = 2;
 
       if (n.type === 'copper') {
+        if (this.spr.copper.ready) {
+          const h = 38 * z;
+          const w = h * (this.spr.copper.width / this.spr.copper.height);
+          ctx.drawImage(this.spr.copper, -w * 0.5, -h + 6 * z, w, h);
+        } else {
         ctx.fillStyle = '#7e756d';
         ctx.beginPath();
         ctx.moveTo(-16 * z, 0);
@@ -1114,6 +1123,7 @@ export class Renderer {
         ctx.arc(6 * z, -7 * z, 4 * z, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
+        }
       } else if (n.type === 'relic') {
         // Древний рунный камень с голубым сиянием
         const glow = 0.25 + Math.sin(this.time * 3 + x * 0.05) * 0.1;
@@ -1178,6 +1188,11 @@ export class Renderer {
           ctx.stroke();
         }
       } else if (n.type === 'crate') {
+        if (this.spr.crate.ready) {
+          const h = 34 * z;
+          const w = h * (this.spr.crate.width / this.spr.crate.height);
+          ctx.drawImage(this.spr.crate, -w * 0.5, -h + 6 * z, w, h);
+        } else {
         // Окованный деревянный ящик
         ctx.fillStyle = '#a86b3a';
         ctx.beginPath();
@@ -1197,6 +1212,7 @@ export class Renderer {
         ctx.fillStyle = '#5c5852';
         ctx.fillRect(-13 * z, -15 * z, 26 * z, 2.5 * z);
         ctx.fillRect(-13 * z, -3 * z, 26 * z, 2.5 * z);
+        }
       } else if (n.type === 'battery') {
         // Аккумулятор с клеммами
         ctx.fillStyle = '#46695a';
@@ -1236,6 +1252,11 @@ export class Renderer {
         ctx.fillStyle = 'rgba(255,255,255,0.65)';
         ctx.fillRect(-4 * z, -19 * z, 2 * z, 7 * z);
       } else if (n.type === 'shell') {
+        if (this.spr.shell.ready) {
+          const h = 24 * z;
+          const w = h * (this.spr.shell.width / this.spr.shell.height);
+          ctx.drawImage(this.spr.shell, -w * 0.5, -h + 6 * z, w, h);
+        } else {
         // Спиральная ракушка
         ctx.fillStyle = '#f2e4c9';
         ctx.beginPath();
@@ -1250,7 +1271,13 @@ export class Renderer {
         ctx.beginPath();
         ctx.arc(-1 * z, -8 * z, 2.5 * z, 0.4, Math.PI * 1.8);
         ctx.stroke();
+        }
       } else if (n.type === 'mushroom') {
+        if (this.spr.mushroom.ready) {
+          const h = 28 * z;
+          const w = h * (this.spr.mushroom.width / this.spr.mushroom.height);
+          ctx.drawImage(this.spr.mushroom, -w * 0.5, -h + 6 * z, w, h);
+        } else {
         // Пятнистый гриб
         ctx.fillStyle = '#efe2c6';
         ctx.beginPath();
@@ -1270,6 +1297,7 @@ export class Renderer {
         ctx.arc(3 * z, -19 * z, 2.8 * z, 0, Math.PI * 2);
         ctx.arc(8 * z, -15.5 * z, 1.8 * z, 0, Math.PI * 2);
         ctx.fill();
+        }
       } else {
         // Прочие камни / руды (fallback)
         const colors = {
