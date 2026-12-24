@@ -510,6 +510,7 @@ function performInteract() {
       return;
     }
     activeStation = targetSt;
+    prevTabBeforeInfo = null;
     openTab('craft', true);
   } else if (near.interact === 'market' || near.interact === 'ferryman') {
     openTab('market', true);
@@ -1535,6 +1536,7 @@ function openTechModal() {
   activeTab = 'tech';
   resetInputState();
   overlay.classList.add('open');
+  window.UILayout?.setMenuOpen(true);
   if (!Array.isArray(state.unlockedTech)) state.unlockedTech = [];
   const branches = [...new Set(TECH_TREE.map(t => t.branch))];
   const doneCount = TECH_TREE.filter(t => state.unlockedTech.includes(t.id)).length;
@@ -1820,10 +1822,12 @@ function openTab(tab, force = false) {
   activeTab = tab;
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
   if (tab === 'world') {
+    prevTabBeforeInfo = null;
     overlay.classList.remove('open');
     window.UILayout?.setMenuOpen(false);
     return;
   }
+  if (tab !== 'info') prevTabBeforeInfo = null;
   resetInputState();
   overlay.classList.add('open');
   window.UILayout?.setMenuOpen(true);
