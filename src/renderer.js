@@ -91,13 +91,18 @@ export class Renderer {
     this.lightCtx = this.lightCanvas.getContext('2d');
 
     this.tex = {};
+    this._rebuildTimer = null;
     const loadTex = (key, src) => {
       const im = new Image();
       im.src = src;
       im.ready = false;
       im.onload = () => {
         im.ready = true;
-        this.groundCache = this.buildGroundCache();
+        if (this._rebuildTimer) clearTimeout(this._rebuildTimer);
+        this._rebuildTimer = setTimeout(() => {
+          this._rebuildTimer = null;
+          this.groundCache = this.buildGroundCache();
+        }, 80);
       };
       this.tex[key] = im;
     };
@@ -162,7 +167,7 @@ export class Renderer {
   }
 
   buildGroundCache() {
-    const pxPerTile = 24;
+    const pxPerTile = 16;
     const c = document.createElement('canvas');
     c.width = MAP_SIZE * pxPerTile;
     c.height = MAP_SIZE * pxPerTile;
@@ -359,7 +364,7 @@ export class Renderer {
     ctx.fillRect(0, 0, this.viewW, this.viewH);
 
     // Отрисовка видимой части кэшированной карты
-    const pxPerTile = 24;
+    const pxPerTile = 16;
     const halfW = this.viewW / (2 * TILE_SIZE * cam.zoom) + 2;
     const halfH = this.viewH / (2 * TILE_SIZE * cam.zoom) + 2;
     const minTx = Math.max(0, Math.floor(cam.x - halfW));
