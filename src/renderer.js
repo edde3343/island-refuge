@@ -105,6 +105,10 @@ export class Renderer {
     loadTex('sand', './assets/tex_sand.jpg');
     loadTex('path', './assets/tex_path.jpg');
     loadTex('water', './assets/tex_water.jpg');
+    loadTex('deco_grass', './assets/deco_grass.png');
+    loadTex('deco_path', './assets/deco_path.png');
+    loadTex('cliff_ledge', './assets/cliff_ledge.png');
+    loadTex('cliff_corner', './assets/cliff_corner.png');
 
     this.groundCache = this.buildGroundCache();
     this.time = 0;
@@ -229,22 +233,31 @@ export class Renderer {
           const isCliff = t === 'cliff_ground' || t === 'stone_ground';
           const isTurf = t === 'grass' || t === 'pine_grass';
           if (isCliff && south !== 'cliff_ground' && south !== 'stone_ground') {
-            // Тень от скалы на нижний тайл
-            ctx.fillStyle = 'rgba(36, 22, 12, 0.28)';
-            ctx.fillRect(px, py + pxPerTile, pxPerTile, 5);
-            // Слоистая каменная стенка уступа
-            ctx.fillStyle = t === 'cliff_ground' ? '#6d6259' : '#7f786f';
-            ctx.fillRect(px, py + pxPerTile - 7, pxPerTile, 8);
-            ctx.fillStyle = t === 'cliff_ground' ? '#8c7e70' : '#9c958b';
-            ctx.fillRect(px + 1, py + pxPerTile - 6, 6, 5);
-            ctx.fillRect(px + 9, py + pxPerTile - 6, 6, 4);
-            // Вертикальные трещины и тёмный контур основания
-            ctx.fillStyle = '#3b2c20';
-            ctx.fillRect(px + 7, py + pxPerTile - 7, 1.5, 8);
-            ctx.fillRect(px, py + pxPerTile, pxPerTile, 1.5);
-            // Нависающий дёрн сверху
-            ctx.fillStyle = t === 'cliff_ground' ? '#719147' : '#859c54';
-            ctx.fillRect(px, py + pxPerTile - 8, pxPerTile, 2.5);
+            if (x % 3 === 0 && (this.tex?.cliff_ledge?.ready || this.tex?.cliff_corner?.ready)) {
+              const spr = (x + y) % 2 === 0 && this.tex.cliff_ledge?.ready
+                ? this.tex.cliff_ledge
+                : (this.tex.cliff_corner?.ready ? this.tex.cliff_corner : this.tex.cliff_ledge);
+              const w = pxPerTile * 3.2;
+              const h = w * (spr.height / spr.width);
+              ctx.drawImage(spr, px - pxPerTile * 0.4, py + pxPerTile - h * 0.68, w, h);
+            } else {
+              // Тень от скалы на нижний тайл
+              ctx.fillStyle = 'rgba(36, 22, 12, 0.28)';
+              ctx.fillRect(px, py + pxPerTile, pxPerTile, 5);
+              // Слоистая каменная стенка уступа
+              ctx.fillStyle = t === 'cliff_ground' ? '#6d6259' : '#7f786f';
+              ctx.fillRect(px, py + pxPerTile - 7, pxPerTile, 8);
+              ctx.fillStyle = t === 'cliff_ground' ? '#8c7e70' : '#9c958b';
+              ctx.fillRect(px + 1, py + pxPerTile - 6, 6, 5);
+              ctx.fillRect(px + 9, py + pxPerTile - 6, 6, 4);
+              // Вертикальные трещины и тёмный контур основания
+              ctx.fillStyle = '#3b2c20';
+              ctx.fillRect(px + 7, py + pxPerTile - 7, 1.5, 8);
+              ctx.fillRect(px, py + pxPerTile, pxPerTile, 1.5);
+              // Нависающий дёрн сверху
+              ctx.fillStyle = t === 'cliff_ground' ? '#719147' : '#859c54';
+              ctx.fillRect(px, py + pxPerTile - 8, pxPerTile, 2.5);
+            }
           } else if (isTurf && (south === 'sand' || south === 'water')) {
             // Травяная терраса (земляной срез + нависающая трава)
             ctx.fillStyle = 'rgba(36, 22, 12, 0.20)';
@@ -253,6 +266,13 @@ export class Renderer {
             ctx.fillRect(px, py + pxPerTile - 3, pxPerTile, 4);
             ctx.fillStyle = t === 'grass' ? '#84a356' : '#618244';
             ctx.fillRect(px, py + pxPerTile - 4, pxPerTile, 2);
+          } else if (t === 'grass' && f > 0.92 && this.tex?.deco_grass?.ready) {
+            const w = pxPerTile * 2.2;
+            const h = w * (this.tex.deco_grass.height / this.tex.deco_grass.width);
+            ctx.save();
+            ctx.globalAlpha = 0.72;
+            ctx.drawImage(this.tex.deco_grass, px - w * 0.25, py - h * 0.25, w, h);
+            ctx.restore();
           }
         }
       }
