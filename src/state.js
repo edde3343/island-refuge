@@ -13,8 +13,8 @@ export function createInitialState() {
     timeOfDay: 0.28, // 0..1 (0.25 рассвет, 0.5 день, 0.78 закат, 0.9+ ночь)
     coins: 10,
     player: {
-      x: 52.5,
-      y: 61.5,
+      x: 92,
+      y: 108,
       facing: 1,
       hp: 100,
       maxHp: 100,
@@ -288,8 +288,8 @@ export function loadState() {
     const mergedPlayer = {
       ...base.player,
       ...pIn,
-      x: num(pIn.x, base.player.x, 1, 95),
-      y: num(pIn.y, base.player.y, 1, 95),
+      x: num(pIn.x, base.player.x, 1, 167),
+      y: num(pIn.y, base.player.y, 1, 167),
       hp: num(pIn.hp, base.player.hp, 0, 999),
       maxHp: num(pIn.maxHp, base.player.maxHp, 1, 999),
       energy: num(pIn.energy, base.player.energy, 0, 999),
@@ -319,7 +319,16 @@ export function loadState() {
       hotbar: Array.isArray(parsed.hotbar) && parsed.hotbar.length === 6 ? parsed.hotbar : base.hotbar,
       shopUpgrades: Array.isArray(parsed.shopUpgrades) ? parsed.shopUpgrades : [],
       questIronMigrated: true,
+      map168Migrated: true,
     };
+    if (!parsed.map168Migrated) {
+      merged.player.x = num(merged.player.x * 1.75, base.player.x, 1, 167);
+      merged.player.y = num(merged.player.y * 1.75, base.player.y, 1, 167);
+      if (merged.lostBag && Number.isFinite(merged.lostBag.x) && Number.isFinite(merged.lostBag.y)) {
+        merged.lostBag.x = num(merged.lostBag.x * 1.75, base.player.x, 1, 167);
+        merged.lostBag.y = num(merged.lostBag.y * 1.75, base.player.y, 1, 167);
+      }
+    }
     if (!parsed.questIronMigrated && Number.isFinite(merged.questStep) && merged.questStep >= 11) {
       merged.questStep += 1;
     }

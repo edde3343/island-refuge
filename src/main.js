@@ -9,7 +9,7 @@ import {
   canAddToInventory, addToInventory, removeFromInventory, consumeFromTotal,
   addToStorage, dropHeaviestStack, pickDailyOrders, isOnBelt,
 } from './state.js';
-import { Renderer } from './renderer.js?v=81';
+import { Renderer } from './renderer.js?v=82';
 import { sfx } from './audio.js';
 import { createGuide } from './guide.js';
 import {
@@ -809,13 +809,13 @@ document.getElementById('minimap-wrap').onclick = () => {
   const p = state.player;
   if (p.teleportCooldown <= 0) {
     showConfirm('Вернуться домой?', 'Телепортация к базе — бесплатно.', () => {
-      p.x = 52.5; p.y = 61.5; p.teleportCooldown = 120;
+      p.x = 92; p.y = 108; p.teleportCooldown = 120;
       toast('Телепорт домой выполнен!');
       updateHud();
     });
   } else if (state.coins >= 35) {
     showConfirm('Вернуться домой?', 'Бесплатный телепорт ещё не готов. Цена: 35 монет.', () => {
-      state.coins -= 35; p.x = 52.5; p.y = 61.5;
+      state.coins -= 35; p.x = 92; p.y = 108;
       toast('Мгновенный телепорт домой (-35🪙)');
       updateHud();
     });
@@ -2764,7 +2764,7 @@ function handlePlayerDefeat() {
     for (const [id, q] of Object.entries(state.lostBag?.items || {})) lostItems[id] = (lostItems[id] || 0) + q;
     state.lostBag = { x: p.x, y: p.y, items: lostItems };
   }
-  p.x = 52.5; p.y = 61.5;
+  p.x = 92; p.y = 108;
   p.hp = p.maxHp; p.energy = p.maxEnergy;
   toast('Вы потеряли сознание и очнулись у костра! Лодочник может вернуть мешок.');
 }

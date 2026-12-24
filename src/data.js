@@ -1,6 +1,6 @@
 // Данные игры: предметы, биомы, станции, рецепты, дом, аванпосты, бартер, мебель
 
-export const MAP_SIZE = 96;
+export const MAP_SIZE = 168;
 export const TILE_SIZE = 44;
 
 export const BIOMES = {
@@ -186,8 +186,8 @@ export const OUTPOSTS = [
     id: 'outpost_pine',
     name: 'Лесной аванпост',
     biome: 'pine',
-    x: 24,
-    y: 44,
+    x: 42,
+    y: 77,
     resource: 'wood',
     guardian: 'boar',
     guardianCount: 2,
@@ -198,8 +198,8 @@ export const OUTPOSTS = [
     id: 'outpost_quarry',
     name: 'Карьерный пост',
     biome: 'quarry',
-    x: 48,
-    y: 22,
+    x: 84,
+    y: 38.5,
     resource: 'copper_ore',
     guardian: 'crab',
     guardianCount: 2,
@@ -210,8 +210,8 @@ export const OUTPOSTS = [
     id: 'outpost_cliff',
     name: 'Лабораторный блокпост',
     biome: 'cliff',
-    x: 72,
-    y: 24,
+    x: 126,
+    y: 42,
     resource: 'relic_iron',
     guardian: 'wolf',
     guardianCount: 2,
