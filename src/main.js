@@ -12,6 +12,12 @@ import {
 import { Renderer } from './renderer.js?v=60';
 import { sfx } from './audio.js';
 import { createGuide } from './guide.js';
+import {
+  isYandexAvailable, isPlayerAuthorized, initYandexSDK,
+  signalGameReady, gameplayStart, gameplayStop,
+  requestAuth, loadCloudSave, saveCloudSaveNow, scheduleCloudSave,
+  showInterstitial, showRewarded,
+} from './yandex-sdk.js';
 
 const CONTROLS_KEY = 'island_refuge_controls_v1';
 const DEFAULT_CONTROLS = {
@@ -90,7 +96,10 @@ const actHint = () => (isCoarsePointer() ? '✊' : `[${primaryKey('interact')}]`
 const mineHint = () => (isCoarsePointer() ? '✊' : primaryKey('mine'));
 let isResetting = false;
 function safeSave() {
-  if (!isResetting) saveState(state);
+  if (!isResetting) {
+    saveState(state);
+    scheduleCloudSave(state);
+  }
 }
 
 // Снятие фокуса с кнопок интерфейса после клика, чтобы Пробел не нажимал их повторно
@@ -128,7 +137,16 @@ function resetInputState() {
   joyVec.x = 0;
   joyVec.y = 0;
 }
-window.addEventListener('blur', resetInputState);
+window.addEventListener('blur', () => {
+  resetInputState();
+  gameplayStop();
+  safeSave();
+});
+window.addEventListener('focus', () => {
+  if (state.started && !document.hidden && !overlay?.classList.contains('open')) {
+    gameplayStart();
+  }
+});
 
 const canvas = document.getElementById('gameCanvas');
 const minimapCanvas = document.getElementById('minimapCanvas');
@@ -2266,11 +2284,15 @@ document.getElementById('btn-start').onclick = () => {
   state.started = true;
   splash.style.display = 'none';
   updateHud();
+  gameplayStart();
   toast(isCoarsePointer()
     ? 'Добро пожаловать! Джойстик — движение, 🏃 — бег, ✊ — действие.'
     : `Добро пожаловать! ${primaryKey('up')}/${primaryKey('left')}/${primaryKey('down')}/${primaryKey('right')} — движение, ${primaryKey('mine')} — сбор, ${primaryKey('interact')} — действие.`);
 };
-if (state.started) splash.style.display = 'none';
+if (state.started) {
+  splash.style.display = 'none';
+  gameplayStart();
+}
 
 // ---------- ГЛАВНЫЙ ЦИКЛ ----------
 let lastTs = performance.now();
@@ -2654,8 +2676,46 @@ function handlePlayerDefeat() {
 }
 
 window.addEventListener('beforeunload', () => safeSave());
+window.addEventListener('pagehide', () => {
+  resetInputState();
+  gameplayStop();
+  safeSave();
+});
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) safeSave();
+  if (document.hidden) {
+    resetInputState();
+    gameplayStop();
+    safeSave();
+  } else if (state.started && !overlay?.classList.contains('open')) {
+    gameplayStart();
+  }
+});
+window.addEventListener('resize', () => {
+  if (typeof applyHudLayout === 'function') applyHudLayout();
 });
 
 requestAnimationFrame(loop);
+
+(async () => {
+  try {
+    await initYandexSDK();
+    if (isPlayerAuthorized()) {
+      const cloud = await loadCloudSave();
+      const cloudTs = Number(cloud?.lastSavedAt) || 0;
+      const localTs = Number(state.lastSavedAt) || 0;
+      if (cloud && cloudTs > localTs) {
+        localStorage.setItem(SAVE_KEY, JSON.stringify(cloud));
+        Object.assign(state, loadState());
+        updateHud();
+        toast('☁️ Прогресс загружен из облака Яндекс Игр.');
+      }
+    }
+  } catch (e) {
+    console.warn('[YandexSDK] Startup init warning:', e?.message || e);
+  } finally {
+    signalGameReady();
+    if (state.started && !document.hidden && !overlay?.classList.contains('open')) {
+      gameplayStart();
+    }
+  }
+})();
