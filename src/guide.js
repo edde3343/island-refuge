@@ -61,7 +61,7 @@ export function createGuide(state, world) {
 
   function guideOutpost(o) {
     const op = state.outposts[o.id];
-    if (op.guardiansLeft > 0) return { x: o.x, y: o.y, text: `Стражи: «${o.name}»` };
+    if (op.guardiansLeft > 0) return { x: o.x, y: o.y, text: 'Победи стражей: встань рядом и жми ✊' };
     const req = op.level === 0 ? o.cost : (op.level < 3 ? o.upgradeCost : null);
     if (!req) return null;
     for (const [k, v] of Object.entries(req)) { const s = get(k, v); if (s) return s; }
