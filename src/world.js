@@ -163,6 +163,7 @@ export function generateWorld() {
     ['sample', [[68.5, 34.5], [74.5, 38.5]], 4, { sample: 1 }, 1, 'Научный контейнер'],
     ['gold', [[70.5, 28.5], [76.5, 32.5]], 6, { gold_ore: 1, mineral: 1 }, 2, 'Кристальная жила'],
     ['iron', [[42.5, 32.5], [56.5, 30.5], [44.5, 24.5]], 6, { iron_ore: 1, coal: 1 }, 2, 'Железная жила'],
+    ['coal', [[46.5, 37.5], [52.5, 34.5], [40.5, 39.5]], 4, { coal: 2, stone: 1 }, 1, 'Угольный пласт'],
   ];
   for (const [type, spots, hp, drop, tier, name] of must)
     for (const [x, y] of spots) addNode(type, x, y, hp, drop, tier, name);
