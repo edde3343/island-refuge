@@ -114,7 +114,51 @@ export class Renderer {
     loadTex('cliff_corner', './assets/cliff_corner.png?v=77');
 
     this.groundCache = this.buildGroundCache();
+    this.terrainProps = this.buildTerrainProps();
     this.time = 0;
+  }
+
+  buildTerrainProps() {
+    const props = [];
+    const hash = (x, y, s = 1) => {
+      const h = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453;
+      return h - Math.floor(h);
+    };
+    const tileAt = (x, y) => {
+      if (x < 0 || y < 0 || x >= MAP_SIZE || y >= MAP_SIZE) return 'water';
+      return this.world.tiles[y * MAP_SIZE + x];
+    };
+    const nearBase = (x, y) => this.world.structures.some(st => Math.hypot(st.x - x, st.y - y) < 2.2);
+
+    for (let y = 0; y < MAP_SIZE; y++) {
+      for (let x = 0; x < MAP_SIZE; x++) {
+        const t = tileAt(x, y);
+        const south = tileAt(x, y + 1);
+        const f = hash(x, y, 41);
+        const f2 = hash(x, y, 47);
+        const isCliff = t === 'cliff_ground' || t === 'stone_ground';
+        const isTurf = t === 'grass' || t === 'pine_grass';
+
+        if (isCliff && south !== 'cliff_ground' && south !== 'stone_ground' && x % 3 === 0) {
+          props.push({
+            x: x + 0.5,
+            y: y + 1.0,
+            key: (x + y) % 2 === 0 ? 'cliff_ledge' : 'cliff_corner',
+            scale: 2.8,
+            shadow: true,
+          });
+        } else if (isTurf && f > 0.90 && !nearBase(x + 0.5, y + 0.5)) {
+          props.push({
+            x: x + 0.25 + f2 * 0.5,
+            y: y + 0.35 + (1 - f2) * 0.4,
+            key: 'deco_fern',
+            scale: 0.95 + (f - 0.9) * 3.0,
+            shadow: true,
+          });
+        }
+      }
+    }
+    return props;
   }
 
   buildGroundCache() {
@@ -253,27 +297,12 @@ export class Renderer {
         const isTurf = t === 'grass' || t === 'pine_grass';
 
         if (isCliff && south !== 'cliff_ground' && south !== 'stone_ground') {
-          if (x % 3 === 0 && (this.tex?.cliff_ledge?.ready || this.tex?.cliff_corner?.ready)) {
-            const spr = (x + y) % 2 === 0 && this.tex.cliff_ledge?.ready
-              ? this.tex.cliff_ledge
-              : (this.tex.cliff_corner?.ready ? this.tex.cliff_corner : this.tex.cliff_ledge);
-            const w = pxPerTile * 3.1;
-            const h = w * (spr.height / spr.width);
-            ctx.drawImage(spr, px - pxPerTile * 0.4, py + pxPerTile - h * 0.66, w, h);
-          } else {
-            ctx.fillStyle = 'rgba(36, 22, 12, 0.30)';
-            ctx.fillRect(px, py + pxPerTile, pxPerTile, 7);
-            ctx.fillStyle = t === 'cliff_ground' ? '#6d6259' : '#7f786f';
-            ctx.fillRect(px, py + pxPerTile - 11, pxPerTile, 12);
-            ctx.fillStyle = t === 'cliff_ground' ? '#8c7e70' : '#9c958b';
-            ctx.fillRect(px + 2, py + pxPerTile - 9, 12, 8);
-            ctx.fillRect(px + 18, py + pxPerTile - 9, 12, 7);
-            ctx.fillStyle = '#3b2c20';
-            ctx.fillRect(px + 15, py + pxPerTile - 11, 2, 12);
-            ctx.fillRect(px, py + pxPerTile, pxPerTile, 2);
-            ctx.fillStyle = t === 'cliff_ground' ? '#719147' : '#859c54';
-            ctx.fillRect(px, py + pxPerTile - 13, pxPerTile, 4);
-          }
+          ctx.fillStyle = 'rgba(36, 22, 12, 0.24)';
+          ctx.fillRect(px, py + pxPerTile, pxPerTile, 6);
+          ctx.fillStyle = t === 'cliff_ground' ? '#6d6259' : '#7f786f';
+          ctx.fillRect(px, py + pxPerTile - 8, pxPerTile, 9);
+          ctx.fillStyle = t === 'cliff_ground' ? '#719147' : '#859c54';
+          ctx.fillRect(px, py + pxPerTile - 10, pxPerTile, 3);
         } else if (isTurf && (south === 'sand' || south === 'water')) {
           ctx.fillStyle = 'rgba(36, 22, 12, 0.22)';
           ctx.fillRect(px, py + pxPerTile, pxPerTile, 4);
@@ -281,10 +310,6 @@ export class Renderer {
           ctx.fillRect(px, py + pxPerTile - 5, pxPerTile, 6);
           ctx.fillStyle = t === 'grass' ? '#84a356' : '#618244';
           ctx.fillRect(px, py + pxPerTile - 6, pxPerTile, 3);
-        } else if (isTurf && f > 0.90 && this.tex?.deco_fern?.ready) {
-          const w = pxPerTile * 1.15;
-          const h = w * (this.tex.deco_fern.height / this.tex.deco_fern.width);
-          ctx.drawImage(this.tex.deco_fern, px + (f2 - 0.5) * 8, py - h * 0.2, w, h);
         } else if (t === 'grass' && f > 0.84 && f <= 0.90) {
           ctx.fillStyle = f2 > 0.5 ? '#f7e58b' : '#fff7e0';
           ctx.beginPath();
@@ -390,6 +415,12 @@ export class Renderer {
     for (const o of OUTPOSTS) {
       drawList.push({ y: o.y, kind: 'outpost', obj: o });
     }
+    if (Array.isArray(this.terrainProps)) {
+      for (const tp of this.terrainProps) {
+        if (tp.x < minTx - 3 || tp.x > maxTx + 3 || tp.y < minTy - 3 || tp.y > maxTy + 3) continue;
+        drawList.push({ y: tp.y, kind: 'prop', obj: tp });
+      }
+    }
     for (const n of this.world.nodes) {
       if (n.respawnTimer > 0) continue;
       if (n.x < minTx - 2 || n.x > maxTx + 2 || n.y < minTy - 2 || n.y > maxTy + 2) continue;
@@ -463,6 +494,17 @@ export class Renderer {
       const s = this.worldToScreen(item.obj.x, item.obj.y, cam);
       if (item.kind === 'structure') this.drawStructure(ctx, item.obj, s.x, s.y, cam.zoom, state);
       else if (item.kind === 'outpost') this.drawOutpost(ctx, item.obj, s.x, s.y, cam.zoom, state);
+      else if (item.kind === 'prop') {
+        const spr = this.tex?.[item.obj.key];
+        if (spr?.ready) {
+          const w = TILE_SIZE * item.obj.scale * cam.zoom;
+          const h = w * (spr.height / spr.width);
+          if (item.obj.shadow) {
+            this.drawShadow(ctx, s.x, s.y, w * 0.42, h * 0.16);
+          }
+          ctx.drawImage(spr, s.x - w * 0.5, s.y - h * 0.78, w, h);
+        }
+      }
       else if (item.kind === 'node') this.drawNode(ctx, item.obj, s.x, s.y, cam.zoom);
       else if (item.kind === 'crate') this.drawCrate(ctx, s.x, s.y, cam.zoom, false);
       else if (item.kind === 'lost_bag') this.drawCrate(ctx, s.x, s.y, cam.zoom, true);
