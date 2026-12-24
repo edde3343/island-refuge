@@ -101,14 +101,14 @@ export class Renderer {
       };
       this.tex[key] = im;
     };
-    loadTex('grass', './assets/tex_grass.jpg');
-    loadTex('sand', './assets/tex_sand.jpg');
-    loadTex('path', './assets/tex_path.jpg');
-    loadTex('water', './assets/tex_water.jpg');
-    loadTex('deco_grass', './assets/deco_grass.png');
-    loadTex('deco_path', './assets/deco_path.png');
-    loadTex('cliff_ledge', './assets/cliff_ledge.png');
-    loadTex('cliff_corner', './assets/cliff_corner.png');
+    loadTex('grass', './assets/tex_grass.jpg?v=77');
+    loadTex('sand', './assets/tex_sand.jpg?v=77');
+    loadTex('path', './assets/tex_path.jpg?v=77');
+    loadTex('water', './assets/tex_water.jpg?v=77');
+    loadTex('deco_grass', './assets/deco_grass.png?v=77');
+    loadTex('deco_path', './assets/deco_path.png?v=77');
+    loadTex('cliff_ledge', './assets/cliff_ledge.png?v=77');
+    loadTex('cliff_corner', './assets/cliff_corner.png?v=77');
 
     this.groundCache = this.buildGroundCache();
     this.time = 0;
