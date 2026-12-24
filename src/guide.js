@@ -36,6 +36,9 @@ export function createGuide(state, world) {
     const bestTier = getBestToolTier(state);
     const matching = world.nodes.filter(n => n.respawnTimer <= 0 && n.drop[id] > 0);
     const mineable = matching.filter(n => n.tier <= bestTier);
+    if (!mineable.length && world.nodes.some(n => n.drop[id] > 0 && n.tier <= bestTier)) {
+      return at('campfire', `Подожди: «${name}» скоро появится`);
+    }
     const primaryMineable = mineable.filter(n => Object.keys(n.drop)[0] === id);
     const primaryAny = matching.filter(n => Object.keys(n.drop)[0] === id);
     const pool = primaryMineable.length ? primaryMineable : (mineable.length ? mineable : (primaryAny.length ? primaryAny : matching));
