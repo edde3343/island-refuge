@@ -1760,7 +1760,21 @@ export class Renderer {
     ctx.beginPath();
     ctx.arc(w / 2, h / 2, w / 2 - 2, 0, Math.PI * 2);
     ctx.clip();
-    ctx.drawImage(this.groundCache, 0, 0, w, h);
+    ctx.fillStyle = '#5aa6ad';
+    ctx.fillRect(0, 0, w, h);
+    if (this.worldMeta?.useBaked && this.worldMeta.bakedImage) {
+      const im = this.worldMeta.bakedImage;
+      const ratio = im.width / im.height;
+      let dw = w, dh = h;
+      if (ratio > 1) {
+        dh = w / ratio;
+      } else {
+        dw = h * ratio;
+      }
+      ctx.drawImage(im, (w - dw) * 0.5, (h - dh) * 0.5, dw, dh);
+    } else {
+      ctx.drawImage(this.groundCache, 0, 0, w, h);
+    }
 
     // Аванпосты
     for (const o of OUTPOSTS) {

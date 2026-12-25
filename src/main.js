@@ -9,7 +9,7 @@ import {
   canAddToInventory, addToInventory, removeFromInventory, consumeFromTotal,
   addToStorage, dropHeaviestStack, pickDailyOrders, isOnBelt,
 } from './state.js?v=83';
-import { Renderer } from './renderer.js?v=88';
+import { Renderer } from './renderer.js?v=89';
 import { sfx } from './audio.js';
 import { createGuide } from './guide.js?v=83';
 import {
@@ -286,12 +286,7 @@ function getCurrentBiomeId() {
 
 function isWalkable(wx, wy) {
   if (worldMeta.useBaked) {
-    if (wx < 1 || wy < 1 || wx >= MAP_SIZE - 1 || wy >= MAP_SIZE - 1) return false;
-    if (!worldMeta.grid) return true;
-    const gx = Math.floor((wx / MAP_SIZE) * worldMeta.cols);
-    const gy = Math.floor((wy / MAP_SIZE) * worldMeta.rows);
-    const cell = worldMeta.grid[gy]?.[gx];
-    return cell !== 'water' && cell !== 'rock';
+    return wx >= 2 && wy >= 2 && wx <= MAP_SIZE - 2 && wy <= MAP_SIZE - 2;
   }
   const tx = Math.floor(wx);
   const ty = Math.floor(wy);
@@ -1264,10 +1259,16 @@ function openSettings() {
     toast('Обучение запущено!');
   };
   document.getElementById('btn-restart-game').onclick = () => {
-    showConfirm('Начать заново?', 'Весь прогресс будет сброшен. Настройки клавиш и звука сохранятся.', () => {
+    showConfirm('Начать заново?', 'Весь прогресс будет сброшен, кэш очищен. Настройки клавиш и звука сохранятся.', async () => {
       isResetting = true;
       try { localStorage.removeItem(SAVE_KEY); } catch {}
-      location.reload();
+      try {
+        if ('caches' in window) {
+          const keys = await caches.keys();
+          await Promise.all(keys.map(k => caches.delete(k)));
+        }
+      } catch {}
+      location.replace(`${location.pathname}?t=${Date.now()}`);
     });
   };
 }
