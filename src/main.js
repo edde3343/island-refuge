@@ -284,9 +284,39 @@ function getCurrentBiomeId() {
   return world.biomes[ty * MAP_SIZE + tx] || 'beach';
 }
 
+function getBakedBounds() {
+  const im = worldMeta.bakedImage;
+  const tileSize = 44;
+  const wPx = Math.max(im?.width || worldMeta.mapW, MAP_SIZE * 26);
+  const hPx = im ? wPx * (im.height / im.width) : wPx * (worldMeta.mapH / worldMeta.mapW);
+  const bw = wPx / tileSize;
+  const bh = hPx / tileSize;
+  const cx = MAP_SIZE * 0.5;
+  const cy = MAP_SIZE * 0.5;
+  return { minX: cx - bw * 0.5, maxX: cx + bw * 0.5, minY: cy - bh * 0.5, maxY: cy + bh * 0.5, bw, bh };
+}
+
+const SOLID_STRUCT_RADII = {
+  house: 1.55, barn: 1.35, campfire: 0.75, kiln: 0.9, workbench: 0.9,
+  smelter: 1.0, loom: 0.85, kitchen: 0.9, engineering: 1.0, lab: 1.05,
+};
+
 function isWalkable(wx, wy) {
+  // Не позволяем проходить сквозь здания и постройки базы
+  for (const st of world.structures) {
+    const rad = SOLID_STRUCT_RADII[st.id];
+    if (rad && Math.hypot(wx - st.x, wy - st.y) < rad) return false;
+  }
   if (worldMeta.useBaked) {
-    return wx >= 2 && wy >= 2 && wx <= MAP_SIZE - 2 && wy <= MAP_SIZE - 2;
+    const b = getBakedBounds();
+    if (wx < b.minX + 0.8 || wx > b.maxX - 0.8 || wy < b.minY + 0.8 || wy > b.maxY - 0.8) return false;
+    if (worldMeta.grid) {
+      const gx = Math.floor(((wx - b.minX) / b.bw) * worldMeta.cols);
+      const gy = Math.floor(((wy - b.minY) / b.bh) * worldMeta.rows);
+      const cell = worldMeta.grid[gy]?.[gx];
+      if (cell === 'water' || cell === 'rock') return false;
+    }
+    return true;
   }
   const tx = Math.floor(wx);
   const ty = Math.floor(wy);
@@ -2706,15 +2736,23 @@ function update(dt) {
         const oldTx = Math.max(0, Math.min(MAP_SIZE - 1, Math.floor(n.x)));
         const oldTy = Math.max(0, Math.min(MAP_SIZE - 1, Math.floor(n.y)));
         const targetBiome = world.biomes[oldTy * MAP_SIZE + oldTx];
-        for (let attempt = 0; attempt < 40; attempt++) {
-          const rx = 6 + Math.floor(Math.random() * (MAP_SIZE - 12));
-          const ry = 6 + Math.floor(Math.random() * (MAP_SIZE - 12));
-          const idx = ry * MAP_SIZE + rx;
-          const tile = world.tiles[idx];
-          if (tile === 'water' || tile === 'path') continue;
-          if (world.biomes[idx] !== targetBiome) continue;
-          const nx = rx + 0.5;
-          const ny = ry + 0.5;
+        const b = worldMeta.useBaked ? getBakedBounds() : null;
+        for (let attempt = 0; attempt < 50; attempt++) {
+          let nx, ny;
+          if (b) {
+            nx = b.minX + 2 + Math.random() * Math.max(1, b.bw - 4);
+            ny = b.minY + 2 + Math.random() * Math.max(1, b.bh - 4);
+            if (!isWalkable(nx, ny)) continue;
+          } else {
+            const rx = 6 + Math.floor(Math.random() * (MAP_SIZE - 12));
+            const ry = 6 + Math.floor(Math.random() * (MAP_SIZE - 12));
+            const idx = ry * MAP_SIZE + rx;
+            const tile = world.tiles[idx];
+            if (tile === 'water' || tile === 'path') continue;
+            if (world.biomes[idx] !== targetBiome) continue;
+            nx = rx + 0.5;
+            ny = ry + 0.5;
+          }
           if (Math.hypot(nx - p.x, ny - p.y) < 3.0) continue;
           if (world.structures.some(st => Math.hypot(st.x - nx, st.y - ny) < 3.8)) continue;
           if (OUTPOSTS.some(o => Math.hypot(o.x - nx, o.y - ny) < 3.5)) continue;
