@@ -9,7 +9,7 @@ import {
   canAddToInventory, addToInventory, removeFromInventory, consumeFromTotal,
   addToStorage, dropHeaviestStack, pickDailyOrders, isOnBelt,
 } from './state.js?v=83';
-import { Renderer } from './renderer.js?v=84';
+import { Renderer } from './renderer.js?v=85';
 import { sfx } from './audio.js';
 import { createGuide } from './guide.js?v=83';
 import {
@@ -152,7 +152,48 @@ const canvas = document.getElementById('gameCanvas');
 const minimapCanvas = document.getElementById('minimapCanvas');
 const world = generateWorld();
 const state = loadState();
-const renderer = new Renderer(canvas, minimapCanvas, world);
+const worldMeta = {
+  mapW: 4800,
+  mapH: 2400,
+  cols: 120,
+  rows: 60,
+  spawn: { x: 2400, y: 1320 },
+  grid: null,
+  bakedImage: null,
+  useBaked: false,
+};
+const renderer = new Renderer(canvas, minimapCanvas, world, worldMeta);
+
+// Пассивная загрузка запечённой карты (тихий откат на generateWorld, если файлов нет)
+(async function loadBakedWorld() {
+  try {
+    const res = await fetch('./assets/world_map_meta.json', { cache: 'no-cache' });
+    if (!res.ok) return;
+    const meta = await res.json();
+    if (!meta || !meta.mapW || !meta.mapH || !meta.cols || !meta.rows) return;
+    const tryImg = (src) => new Promise((resolve) => {
+      const im = new Image();
+      im.onload = () => resolve(im);
+      im.onerror = () => resolve(null);
+      im.src = src;
+    });
+    const img = (await tryImg('./assets/world_map.webp')) || (await tryImg('./assets/world_map.png'));
+    if (!img) return;
+    worldMeta.mapW = Number(meta.mapW) || worldMeta.mapW;
+    worldMeta.mapH = Number(meta.mapH) || worldMeta.mapH;
+    worldMeta.cols = Number(meta.cols) || worldMeta.cols;
+    worldMeta.rows = Number(meta.rows) || worldMeta.rows;
+    if (meta.spawn && Number.isFinite(meta.spawn.x) && Number.isFinite(meta.spawn.y)) {
+      worldMeta.spawn = { x: meta.spawn.x, y: meta.spawn.y };
+    }
+    worldMeta.grid = Array.isArray(meta.grid) ? meta.grid : null;
+    worldMeta.bakedImage = img;
+    worldMeta.useBaked = true;
+    renderer.worldMeta = worldMeta;
+  } catch {
+    // Тихий откат на процедурную карту
+  }
+})();
 
 const cam = { x: state.player.x, y: state.player.y, zoom: 1.0 };
 const keys = {};
@@ -244,6 +285,14 @@ function getCurrentBiomeId() {
 }
 
 function isWalkable(wx, wy) {
+  if (worldMeta.useBaked) {
+    if (wx < 0 || wy < 0 || wx >= worldMeta.mapW || wy >= worldMeta.mapH) return false;
+    if (!worldMeta.grid) return true;
+    const gx = Math.floor((wx / worldMeta.mapW) * worldMeta.cols);
+    const gy = Math.floor((wy / worldMeta.mapH) * worldMeta.rows);
+    const cell = worldMeta.grid[gy]?.[gx];
+    return cell !== 'water' && cell !== 'rock';
+  }
   const tx = Math.floor(wx);
   const ty = Math.floor(wy);
   if (tx < 1 || ty < 1 || tx >= MAP_SIZE - 1 || ty >= MAP_SIZE - 1) return false;
@@ -809,13 +858,15 @@ document.getElementById('minimap-wrap').onclick = () => {
   const p = state.player;
   if (p.teleportCooldown <= 0) {
     showConfirm('Вернуться домой?', 'Телепортация к базе — бесплатно.', () => {
-      p.x = 92; p.y = 108; p.teleportCooldown = 120;
+      const home = worldMeta.useBaked ? worldMeta.spawn : { x: 92, y: 108 };
+      p.x = home.x; p.y = home.y; p.teleportCooldown = 120;
       toast('Телепорт домой выполнен!');
       updateHud();
     });
   } else if (state.coins >= 35) {
     showConfirm('Вернуться домой?', 'Бесплатный телепорт ещё не готов. Цена: 35 монет.', () => {
-      state.coins -= 35; p.x = 92; p.y = 108;
+      const home = worldMeta.useBaked ? worldMeta.spawn : { x: 92, y: 108 };
+      state.coins -= 35; p.x = home.x; p.y = home.y;
       toast('Мгновенный телепорт домой (-35🪙)');
       updateHud();
     });

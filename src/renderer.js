@@ -16,12 +16,13 @@ const TILE_COLORS = {
 };
 
 export class Renderer {
-  constructor(canvas, minimapCanvas, world) {
+  constructor(canvas, minimapCanvas, world, worldMeta = null) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d', { alpha: false });
     this.minimapCanvas = minimapCanvas;
     this.miniCtx = minimapCanvas ? minimapCanvas.getContext('2d') : null;
     this.world = world;
+    this.worldMeta = worldMeta;
 
     this.heroImg = new Image();
     this.heroImg.src = './assets/hero_idle.png';
@@ -378,17 +379,24 @@ export class Renderer {
 
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(
-      this.groundCache,
-      minTx * pxPerTile,
-      minTy * pxPerTile,
-      (maxTx - minTx) * pxPerTile,
-      (maxTy - minTy) * pxPerTile,
-      dstTL.x,
-      dstTL.y,
-      dstW,
-      dstH
-    );
+    if (this.worldMeta?.useBaked && this.worldMeta.bakedImage) {
+      const origin = this.worldToScreen(0, 0, cam);
+      const bw = this.worldMeta.mapW * cam.zoom;
+      const bh = this.worldMeta.mapH * cam.zoom;
+      ctx.drawImage(this.worldMeta.bakedImage, origin.x, origin.y, bw, bh);
+    } else {
+      ctx.drawImage(
+        this.groundCache,
+        minTx * pxPerTile,
+        minTy * pxPerTile,
+        (maxTx - minTx) * pxPerTile,
+        (maxTy - minTy) * pxPerTile,
+        dstTL.x,
+        dstTL.y,
+        dstW,
+        dstH
+      );
+    }
 
     // Анимированная пена у берега
     ctx.fillStyle = 'rgba(246, 235, 212, 0.35)';
