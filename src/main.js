@@ -9,7 +9,7 @@ import {
   canAddToInventory, addToInventory, removeFromInventory, consumeFromTotal,
   addToStorage, dropHeaviestStack, pickDailyOrders, isOnBelt,
 } from './state.js?v=83';
-import { Renderer } from './renderer.js?v=85';
+import { Renderer } from './renderer.js?v=87';
 import { sfx } from './audio.js';
 import { createGuide } from './guide.js?v=83';
 import {
@@ -286,10 +286,10 @@ function getCurrentBiomeId() {
 
 function isWalkable(wx, wy) {
   if (worldMeta.useBaked) {
-    if (wx < 0 || wy < 0 || wx >= worldMeta.mapW || wy >= worldMeta.mapH) return false;
+    if (wx < 1 || wy < 1 || wx >= MAP_SIZE - 1 || wy >= MAP_SIZE - 1) return false;
     if (!worldMeta.grid) return true;
-    const gx = Math.floor((wx / worldMeta.mapW) * worldMeta.cols);
-    const gy = Math.floor((wy / worldMeta.mapH) * worldMeta.rows);
+    const gx = Math.floor((wx / MAP_SIZE) * worldMeta.cols);
+    const gy = Math.floor((wy / MAP_SIZE) * worldMeta.rows);
     const cell = worldMeta.grid[gy]?.[gx];
     return cell !== 'water' && cell !== 'rock';
   }
@@ -858,14 +858,18 @@ document.getElementById('minimap-wrap').onclick = () => {
   const p = state.player;
   if (p.teleportCooldown <= 0) {
     showConfirm('Вернуться домой?', 'Телепортация к базе — бесплатно.', () => {
-      const home = worldMeta.useBaked ? worldMeta.spawn : { x: 92, y: 108 };
+      const home = worldMeta.useBaked
+        ? { x: (worldMeta.spawn.x / worldMeta.mapW) * MAP_SIZE, y: (worldMeta.spawn.y / worldMeta.mapH) * MAP_SIZE }
+        : { x: 92, y: 108 };
       p.x = home.x; p.y = home.y; p.teleportCooldown = 120;
       toast('Телепорт домой выполнен!');
       updateHud();
     });
   } else if (state.coins >= 35) {
     showConfirm('Вернуться домой?', 'Бесплатный телепорт ещё не готов. Цена: 35 монет.', () => {
-      const home = worldMeta.useBaked ? worldMeta.spawn : { x: 92, y: 108 };
+      const home = worldMeta.useBaked
+        ? { x: (worldMeta.spawn.x / worldMeta.mapW) * MAP_SIZE, y: (worldMeta.spawn.y / worldMeta.mapH) * MAP_SIZE }
+        : { x: 92, y: 108 };
       state.coins -= 35; p.x = home.x; p.y = home.y;
       toast('Мгновенный телепорт домой (-35🪙)');
       updateHud();

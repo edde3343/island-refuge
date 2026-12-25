@@ -380,10 +380,9 @@ export class Renderer {
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     if (this.worldMeta?.useBaked && this.worldMeta.bakedImage) {
-      const origin = this.worldToScreen(0, 0, cam);
-      const bw = this.worldMeta.mapW * cam.zoom;
-      const bh = this.worldMeta.mapH * cam.zoom;
-      ctx.drawImage(this.worldMeta.bakedImage, origin.x, origin.y, bw, bh);
+      const tl = this.worldToScreen(0, 0, cam);
+      const br = this.worldToScreen(MAP_SIZE, MAP_SIZE, cam);
+      ctx.drawImage(this.worldMeta.bakedImage, tl.x, tl.y, br.x - tl.x, br.y - tl.y);
     } else {
       ctx.drawImage(
         this.groundCache,
@@ -428,7 +427,7 @@ export class Renderer {
     for (const o of OUTPOSTS) {
       drawList.push({ y: o.y, kind: 'outpost', obj: o });
     }
-    if (Array.isArray(this.terrainProps)) {
+    if (!this.worldMeta?.useBaked && Array.isArray(this.terrainProps)) {
       for (const tp of this.terrainProps) {
         if (tp.x < minTx - 3 || tp.x > maxTx + 3 || tp.y < minTy - 3 || tp.y > maxTy + 3) continue;
         drawList.push({ y: tp.y, kind: 'prop', obj: tp });
