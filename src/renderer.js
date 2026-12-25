@@ -380,9 +380,11 @@ export class Renderer {
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     if (this.worldMeta?.useBaked && this.worldMeta.bakedImage) {
-      const tl = this.worldToScreen(0, 0, cam);
-      const br = this.worldToScreen(MAP_SIZE, MAP_SIZE, cam);
-      ctx.drawImage(this.worldMeta.bakedImage, tl.x, tl.y, br.x - tl.x, br.y - tl.y);
+      const im = this.worldMeta.bakedImage;
+      const center = this.worldToScreen(MAP_SIZE * 0.5, MAP_SIZE * 0.5, cam);
+      const drawW = Math.max(im.width, MAP_SIZE * 26) * cam.zoom;
+      const drawH = drawW * (im.height / im.width);
+      ctx.drawImage(im, center.x - drawW * 0.5, center.y - drawH * 0.5, drawW, drawH);
     } else {
       ctx.drawImage(
         this.groundCache,
