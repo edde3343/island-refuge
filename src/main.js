@@ -190,10 +190,110 @@ const renderer = new Renderer(canvas, minimapCanvas, world, worldMeta);
     worldMeta.bakedImage = img;
     worldMeta.useBaked = true;
     renderer.worldMeta = worldMeta;
+    applyBakedWorldLayout();
   } catch {
     // Тихий откат на процедурную карту
   }
 })();
+
+function applyBakedWorldLayout() {
+  const b = getBakedBounds();
+  const g2w = (gx, gy) => ({
+    x: b.minX + ((gx + 0.5) / worldMeta.cols) * b.bw,
+    y: b.minY + ((gy + 0.5) / worldMeta.rows) * b.bh,
+  });
+  const isCellLand = (gx, gy) => {
+    const cell = worldMeta.grid?.[gy]?.[gx];
+    return cell !== undefined && cell !== 'water' && cell !== 'rock';
+  };
+  const snapCell = (gx, gy) => {
+    if (isCellLand(gx, gy)) return g2w(gx, gy);
+    for (let r = 1; r <= 12; r++) {
+      for (let dy = -r; dy <= r; dy++) {
+        for (let dx = -r; dx <= r; dx++) {
+          if (isCellLand(gx + dx, gy + dy)) return g2w(gx + dx, gy + dy);
+        }
+      }
+    }
+    return g2w(59, 32);
+  };
+
+  // Размещаем постройки базы на просторной поляне стартового острова (beach: col 48..72, row 28..36)
+  const strSpots = {
+    house: [55, 29],
+    barn: [50, 30],
+    campfire: [59, 32],
+    kiln: [63, 29],
+    workbench: [65, 32],
+    smelter: [68, 29],
+    loom: [49, 34],
+    kitchen: [53, 35],
+    engineering: [68, 33],
+    lab: [71, 30],
+    garden1: [62, 35],
+    trader: [57, 36],
+    ferryman: [66, 38],
+    pier: [69, 40],
+  };
+  for (const st of world.structures) {
+    const sp = strSpots[st.id];
+    if (sp) {
+      const pos = snapCell(sp[0], sp[1]);
+      st.x = pos.x;
+      st.y = pos.y;
+    }
+  }
+
+  // Аванпосты в центрах своих биомов на запечённой карте
+  const opSpots = {
+    outpost_pine: [20, 11],
+    outpost_quarry: [60, 11],
+    outpost_cliff: [100, 11],
+  };
+  for (const o of OUTPOSTS) {
+    const sp = opSpots[o.id];
+    if (sp) {
+      const pos = snapCell(sp[0], sp[1]);
+      o.x = pos.x;
+      o.y = pos.y;
+    }
+  }
+
+  // Старт / проверка позиции игрока: всегда на проходимой земле стартовой базы
+  const spawnPos = snapCell(59, 33);
+  worldMeta.spawn = { x: spawnPos.x, y: spawnPos.y };
+  if (!isWalkable(state.player.x, state.player.y)) {
+    state.player.x = spawnPos.x;
+    state.player.y = spawnPos.y;
+    cam.x = spawnPos.x;
+    cam.y = spawnPos.y;
+  }
+
+  // Переносим все ресурсные ноды на проходимые участки суши запечённой карты
+  const placed = [];
+  for (const n of world.nodes) {
+    let ok = false;
+    for (let attempt = 0; attempt < 60; attempt++) {
+      const gx = 2 + Math.floor(Math.random() * Math.max(1, worldMeta.cols - 4));
+      const gy = 2 + Math.floor(Math.random() * Math.max(1, worldMeta.rows - 4));
+      if (!isCellLand(gx, gy)) continue;
+      const pos = g2w(gx, gy);
+      if (world.structures.some(st => Math.hypot(st.x - pos.x, st.y - pos.y) < 2.2)) continue;
+      if (OUTPOSTS.some(o => Math.hypot(o.x - pos.x, o.y - pos.y) < 2.5)) continue;
+      if (placed.some(q => Math.hypot(q.x - pos.x, q.y - pos.y) < 1.3)) continue;
+      n.x = pos.x;
+      n.y = pos.y;
+      placed.push(pos);
+      ok = true;
+      break;
+    }
+    if (!ok) {
+      const pos = snapCell(52 + Math.floor(Math.random() * 18), 28 + Math.floor(Math.random() * 9));
+      n.x = pos.x;
+      n.y = pos.y;
+    }
+  }
+}
 
 const cam = { x: state.player.x, y: state.player.y, zoom: 1.0 };
 const keys = {};
@@ -883,18 +983,14 @@ document.getElementById('minimap-wrap').onclick = () => {
   const p = state.player;
   if (p.teleportCooldown <= 0) {
     showConfirm('Вернуться домой?', 'Телепортация к базе — бесплатно.', () => {
-      const home = worldMeta.useBaked
-        ? { x: (worldMeta.spawn.x / worldMeta.mapW) * MAP_SIZE, y: (worldMeta.spawn.y / worldMeta.mapH) * MAP_SIZE }
-        : { x: 92, y: 108 };
+      const home = worldMeta.useBaked ? worldMeta.spawn : { x: 92, y: 108 };
       p.x = home.x; p.y = home.y; p.teleportCooldown = 120;
       toast('Телепорт домой выполнен!');
       updateHud();
     });
   } else if (state.coins >= 35) {
     showConfirm('Вернуться домой?', 'Бесплатный телепорт ещё не готов. Цена: 35 монет.', () => {
-      const home = worldMeta.useBaked
-        ? { x: (worldMeta.spawn.x / worldMeta.mapW) * MAP_SIZE, y: (worldMeta.spawn.y / worldMeta.mapH) * MAP_SIZE }
-        : { x: 92, y: 108 };
+      const home = worldMeta.useBaked ? worldMeta.spawn : { x: 92, y: 108 };
       state.coins -= 35; p.x = home.x; p.y = home.y;
       toast('Мгновенный телепорт домой (-35🪙)');
       updateHud();
