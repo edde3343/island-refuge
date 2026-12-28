@@ -275,6 +275,27 @@ function applyBakedWorldLayout() {
     }
   }
 
+  // Переносим уже заспавненных кабанов/стражей к новым координатам аванпостов
+  const guardIdxByOp = {};
+  for (const e of enemies) {
+    if (e.outpostId) {
+      const o = OUTPOSTS.find(x => x.id === e.outpostId);
+      if (o) {
+        const gi = guardIdxByOp[o.id] || 0;
+        guardIdxByOp[o.id] = gi + 1;
+        e.x = o.x + (gi - 0.5) * 2.2;
+        e.y = o.y + 1.8;
+      }
+    } else if (e.x < b.minX + 2 || e.x > b.maxX - 2 || e.y < b.minY + 2 || e.y > b.maxY - 2) {
+      const pos = snapCell(
+        18 + Math.floor(Math.random() * 90),
+        16 + Math.floor(Math.random() * 44)
+      );
+      e.x = pos.x;
+      e.y = pos.y;
+    }
+  }
+
   // Старт / проверка позиции игрока: в центре поляны у костра
   const spawnPos = snapCell(58, 50);
   worldMeta.spawn = { x: spawnPos.x, y: spawnPos.y };
