@@ -152,6 +152,7 @@ const canvas = document.getElementById('gameCanvas');
 const minimapCanvas = document.getElementById('minimapCanvas');
 const world = generateWorld();
 const state = loadState();
+const USE_BAKED_MAP = false;
 const worldMeta = {
   mapW: 4800,
   mapH: 2400,
@@ -161,12 +162,13 @@ const worldMeta = {
   grid: null,
   bakedImage: null,
   useBaked: false,
-  loading: true,
+  loading: USE_BAKED_MAP,
 };
 const renderer = new Renderer(canvas, minimapCanvas, world, worldMeta);
 
 // Пассивная загрузка запечённой карты (тихий откат на generateWorld, если файлов нет)
 (async function loadBakedWorld() {
+  if (!USE_BAKED_MAP) return;
   try {
     const res = await fetch('./assets/world_map_meta.json?v=102', { cache: 'no-cache' });
     if (!res.ok) return;
