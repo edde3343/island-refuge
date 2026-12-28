@@ -329,7 +329,18 @@ function applyBakedWorldLayout() {
   }
 }
 
-const cam = { x: state.player.x, y: state.player.y, zoom: 1.0 };
+function isMobileViewport() {
+  return window.innerWidth <= 900 || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+}
+function getZoomLimits() {
+  return isMobileViewport() ? { min: 0.4, max: 0.65 } : { min: 0.65, max: 1.85 };
+}
+function clampCamZoom(z) {
+  const { min, max } = getZoomLimits();
+  return Math.max(min, Math.min(max, z));
+}
+
+const cam = { x: state.player.x, y: state.player.y, zoom: isMobileViewport() ? 0.65 : 1.0 };
 const keys = {};
 let moveTarget = null;
 let enemies = [];
@@ -371,6 +382,7 @@ for (const o of OUTPOSTS) {
 
 function resize() {
   renderer.resize(window.innerWidth, window.innerHeight);
+  cam.zoom = clampCamZoom(cam.zoom);
 }
 window.addEventListener('resize', resize);
 resize();
@@ -1330,11 +1342,13 @@ function openSettings() {
     </div>`;
   }).join('');
 
+  const { min: zMin, max: zMax } = getZoomLimits();
+  cam.zoom = clampCamZoom(cam.zoom);
   panelBody.innerHTML = `
     <div class="card" style="margin-bottom:10px;">
       <div class="card-title">🎥 Масштаб камеры</div>
       <div class="row">
-        <input id="set-zoom" type="range" min="0.65" max="1.85" step="0.05" value="${cam.zoom.toFixed(2)}" style="flex:1;" />
+        <input id="set-zoom" type="range" min="${zMin}" max="${zMax}" step="0.05" value="${cam.zoom.toFixed(2)}" style="flex:1;" />
         <b id="set-zoom-val">${Math.round(cam.zoom * 100)}%</b>
       </div>
     </div>
