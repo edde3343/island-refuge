@@ -168,7 +168,7 @@ const renderer = new Renderer(canvas, minimapCanvas, world, worldMeta);
 // Пассивная загрузка запечённой карты (тихий откат на generateWorld, если файлов нет)
 (async function loadBakedWorld() {
   try {
-    const res = await fetch('./assets/world_map_meta.json?v=96', { cache: 'no-cache' });
+    const res = await fetch('./assets/world_map_meta.json?v=98', { cache: 'no-cache' });
     if (!res.ok) return;
     const meta = await res.json();
     if (!meta || !meta.mapW || !meta.mapH || !meta.cols || !meta.rows) return;
@@ -186,7 +186,7 @@ const renderer = new Renderer(canvas, minimapCanvas, world, worldMeta);
       }));
       if (arr.every(Boolean)) loadedChunks = arr;
     }
-    const img = (await tryImg('./assets/world_map.png?v=96')) || (await tryImg('./assets/world_map.webp?v=95'));
+    const img = (await tryImg('./assets/world_map.png?v=98')) || (await tryImg('./assets/world_map.webp?v=95'));
     if (!img && !loadedChunks) return;
     worldMeta.mapW = Number(meta.mapW) || worldMeta.mapW;
     worldMeta.mapH = Number(meta.mapH) || worldMeta.mapH;
