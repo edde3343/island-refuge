@@ -9,7 +9,7 @@ import {
   canAddToInventory, addToInventory, removeFromInventory, consumeFromTotal,
   addToStorage, dropHeaviestStack, pickDailyOrders, isOnBelt,
 } from './state.js?v=83';
-import { Renderer } from './renderer.js?v=101';
+import { Renderer } from './renderer.js?v=107';
 import { sfx } from './audio.js';
 import { createGuide } from './guide.js?v=83';
 import {
@@ -335,7 +335,7 @@ function isMobileViewport() {
   return window.innerWidth <= 900 || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
 }
 function getZoomLimits() {
-  return isMobileViewport() ? { min: 0.2, max: 0.4 } : { min: 0.65, max: 1.85 };
+  return { min: 0.1, max: 1.0 };
 }
 function clampCamZoom(z) {
   const { min, max } = getZoomLimits();
@@ -450,10 +450,7 @@ const SOLID_STRUCT_RADII = {
 };
 
 function isWalkable(wx, wy) {
-  if (worldMeta.useBaked) {
-    const b = getBakedBounds();
-    return wx >= b.minX + 0.5 && wx <= b.maxX - 0.5 && wy >= b.minY + 0.5 && wy <= b.maxY - 0.5;
-  }
+  if (worldMeta.useBaked) return true;
   const tx = Math.floor(wx);
   const ty = Math.floor(wy);
   if (tx < 1 || ty < 1 || tx >= MAP_SIZE - 1 || ty >= MAP_SIZE - 1) return false;

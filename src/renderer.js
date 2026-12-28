@@ -343,8 +343,8 @@ export class Renderer {
 
   worldToScreen(wx, wy, cam) {
     return {
-      x: (wx - cam.x) * TILE_SIZE * cam.zoom + this.viewW * 0.5,
-      y: (wy - cam.y) * TILE_SIZE * cam.zoom + this.viewH * 0.5,
+      x: Math.round((wx - cam.x) * TILE_SIZE * cam.zoom + this.viewW * 0.5),
+      y: Math.round((wy - cam.y) * TILE_SIZE * cam.zoom + this.viewH * 0.5),
     };
   }
 
