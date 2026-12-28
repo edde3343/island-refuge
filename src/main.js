@@ -335,14 +335,14 @@ function isMobileViewport() {
   return window.innerWidth <= 900 || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
 }
 function getZoomLimits() {
-  return { min: 0.1, max: 1.0 };
+  return isMobileViewport() ? { min: 0.35, max: 0.85 } : { min: 0.55, max: 1.5 };
 }
 function clampCamZoom(z) {
   const { min, max } = getZoomLimits();
   return Math.max(min, Math.min(max, z));
 }
 
-const cam = { x: state.player.x, y: state.player.y, zoom: isMobileViewport() ? 0.4 : 1.0 };
+const cam = { x: state.player.x, y: state.player.y, zoom: isMobileViewport() ? 0.55 : 0.9 };
 const keys = {};
 let moveTarget = null;
 let enemies = [];
@@ -450,7 +450,14 @@ const SOLID_STRUCT_RADII = {
 };
 
 function isWalkable(wx, wy) {
-  if (worldMeta.useBaked) return true;
+  for (const st of world.structures) {
+    const rad = SOLID_STRUCT_RADII[st.id];
+    if (rad && Math.hypot(wx - st.x, wy - st.y) < rad) return false;
+  }
+  if (worldMeta.useBaked) {
+    const b = getBakedBounds();
+    return wx >= b.minX + 1.0 && wx <= b.maxX - 1.0 && wy >= b.minY + 1.0 && wy <= b.maxY - 1.0;
+  }
   const tx = Math.floor(wx);
   const ty = Math.floor(wy);
   if (tx < 1 || ty < 1 || tx >= MAP_SIZE - 1 || ty >= MAP_SIZE - 1) return false;
