@@ -167,7 +167,7 @@ const renderer = new Renderer(canvas, minimapCanvas, world, worldMeta);
 // Пассивная загрузка запечённой карты (тихий откат на generateWorld, если файлов нет)
 (async function loadBakedWorld() {
   try {
-    const res = await fetch('./assets/world_map_meta.json?v=92', { cache: 'no-cache' });
+    const res = await fetch('./assets/world_map_meta.json?v=93', { cache: 'no-cache' });
     if (!res.ok) return;
     const meta = await res.json();
     if (!meta || !meta.mapW || !meta.mapH || !meta.cols || !meta.rows) return;
@@ -177,7 +177,7 @@ const renderer = new Renderer(canvas, minimapCanvas, world, worldMeta);
       im.onerror = () => resolve(null);
       im.src = src;
     });
-    const img = (await tryImg('./assets/world_map.webp?v=92')) || (await tryImg('./assets/world_map.png?v=92'));
+    const img = (await tryImg('./assets/world_map.webp?v=93')) || (await tryImg('./assets/world_map.png?v=93'));
     if (!img) return;
     worldMeta.mapW = Number(meta.mapW) || worldMeta.mapW;
     worldMeta.mapH = Number(meta.mapH) || worldMeta.mapH;
@@ -218,22 +218,22 @@ function applyBakedWorldLayout() {
     return g2w(59, 32);
   };
 
-  // Размещаем постройки базы на просторной поляне стартового острова (beach: col 48..72, row 28..36)
+  // Размещаем постройки базы на просторной центральной поляне (col 52..76, row 36..49)
   const strSpots = {
-    house: [55, 29],
-    barn: [50, 30],
-    campfire: [59, 32],
-    kiln: [63, 29],
-    workbench: [65, 32],
-    smelter: [68, 29],
-    loom: [49, 34],
-    kitchen: [53, 35],
-    engineering: [68, 33],
-    lab: [71, 30],
-    garden1: [62, 35],
-    trader: [57, 36],
-    ferryman: [66, 38],
-    pier: [69, 40],
+    house: [59, 39],
+    barn: [53, 41],
+    campfire: [64, 42],
+    kiln: [69, 39],
+    workbench: [71, 42],
+    smelter: [73, 45],
+    loom: [54, 46],
+    kitchen: [58, 47],
+    engineering: [74, 48],
+    lab: [76, 41],
+    garden1: [66, 48],
+    trader: [61, 50],
+    ferryman: [72, 57],
+    pier: [75, 62],
   };
   for (const st of world.structures) {
     const sp = strSpots[st.id];
@@ -244,11 +244,11 @@ function applyBakedWorldLayout() {
     }
   }
 
-  // Аванпосты в центрах своих биомов на запечённой карте
+  // Аванпосты в центрах своих биомов на едином острове
   const opSpots = {
-    outpost_pine: [20, 11],
-    outpost_quarry: [60, 11],
-    outpost_cliff: [100, 11],
+    outpost_pine: [32, 22],
+    outpost_quarry: [62, 18],
+    outpost_cliff: [95, 22],
   };
   for (const o of OUTPOSTS) {
     const sp = opSpots[o.id];
@@ -259,8 +259,8 @@ function applyBakedWorldLayout() {
     }
   }
 
-  // Старт / проверка позиции игрока: всегда на проходимой земле стартовой базы
-  const spawnPos = snapCell(59, 33);
+  // Старт / проверка позиции игрока: всегда в центре поляны у костра
+  const spawnPos = snapCell(64, 44);
   worldMeta.spawn = { x: spawnPos.x, y: spawnPos.y };
   if (!isWalkable(state.player.x, state.player.y)) {
     state.player.x = spawnPos.x;
