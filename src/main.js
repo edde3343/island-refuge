@@ -9,7 +9,7 @@ import {
   canAddToInventory, addToInventory, removeFromInventory, consumeFromTotal,
   addToStorage, dropHeaviestStack, pickDailyOrders, isOnBelt,
 } from './state.js?v=83';
-import { Renderer } from './renderer.js?v=110';
+import { Renderer } from './renderer.js?v=112';
 import { sfx } from './audio.js';
 import { createGuide } from './guide.js?v=83';
 import {
