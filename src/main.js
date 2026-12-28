@@ -9,7 +9,7 @@ import {
   canAddToInventory, addToInventory, removeFromInventory, consumeFromTotal,
   addToStorage, dropHeaviestStack, pickDailyOrders, isOnBelt,
 } from './state.js?v=83';
-import { Renderer } from './renderer.js?v=89';
+import { Renderer } from './renderer.js?v=94';
 import { sfx } from './audio.js';
 import { createGuide } from './guide.js?v=83';
 import {
@@ -167,7 +167,7 @@ const renderer = new Renderer(canvas, minimapCanvas, world, worldMeta);
 // Пассивная загрузка запечённой карты (тихий откат на generateWorld, если файлов нет)
 (async function loadBakedWorld() {
   try {
-    const res = await fetch('./assets/world_map_meta.json?v=93', { cache: 'no-cache' });
+    const res = await fetch('./assets/world_map_meta.json?v=94', { cache: 'no-cache' });
     if (!res.ok) return;
     const meta = await res.json();
     if (!meta || !meta.mapW || !meta.mapH || !meta.cols || !meta.rows) return;
@@ -177,17 +177,28 @@ const renderer = new Renderer(canvas, minimapCanvas, world, worldMeta);
       im.onerror = () => resolve(null);
       im.src = src;
     });
+    let loadedChunks = null;
+    if (Array.isArray(meta.chunks) && meta.chunks.length > 0) {
+      const arr = await Promise.all(meta.chunks.map(async (ch) => {
+        const im = await tryImg(ch.url);
+        return im ? { col: ch.col, row: ch.row, img: im } : null;
+      }));
+      if (arr.every(Boolean)) loadedChunks = arr;
+    }
     const img = (await tryImg('./assets/world_map.webp?v=93')) || (await tryImg('./assets/world_map.png?v=93'));
-    if (!img) return;
+    if (!img && !loadedChunks) return;
     worldMeta.mapW = Number(meta.mapW) || worldMeta.mapW;
     worldMeta.mapH = Number(meta.mapH) || worldMeta.mapH;
     worldMeta.cols = Number(meta.cols) || worldMeta.cols;
     worldMeta.rows = Number(meta.rows) || worldMeta.rows;
+    worldMeta.chunkCols = Number(meta.chunkCols) || 1;
+    worldMeta.chunkRows = Number(meta.chunkRows) || 1;
+    worldMeta.chunks = loadedChunks;
     if (meta.spawn && Number.isFinite(meta.spawn.x) && Number.isFinite(meta.spawn.y)) {
       worldMeta.spawn = { x: meta.spawn.x, y: meta.spawn.y };
     }
     worldMeta.grid = Array.isArray(meta.grid) ? meta.grid : null;
-    worldMeta.bakedImage = img;
+    worldMeta.bakedImage = img || (loadedChunks ? loadedChunks[0].img : null);
     worldMeta.useBaked = true;
     renderer.worldMeta = worldMeta;
     applyBakedWorldLayout();
