@@ -379,23 +379,28 @@ export class Renderer {
 
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
-    if (this.worldMeta?.useBaked && (this.worldMeta.chunks?.length || this.worldMeta.bakedImage)) {
+    if (this.worldMeta?.loading) {
+      ctx.fillStyle = '#5fb5b8';
+      ctx.fillRect(0, 0, this.viewW, this.viewH);
+    } else if (this.worldMeta?.useBaked && (this.worldMeta.chunks?.length || this.worldMeta.bakedImage)) {
       const aspect = this.worldMeta.mapH / this.worldMeta.mapW;
       const center = this.worldToScreen(MAP_SIZE * 0.5, MAP_SIZE * 0.5, cam);
-      const drawW = Math.max(this.worldMeta.mapW, MAP_SIZE * 26) * cam.zoom;
-      const drawH = drawW * aspect;
-      const left = center.x - drawW * 0.5;
-      const top = center.y - drawH * 0.5;
+      const drawW = Math.round(Math.max(this.worldMeta.mapW, MAP_SIZE * 26) * cam.zoom);
+      const drawH = Math.round(drawW * aspect);
+      const left = Math.round(center.x - drawW * 0.5);
+      const top = Math.round(center.y - drawH * 0.5);
       if (this.worldMeta.chunks?.length) {
         const cc = this.worldMeta.chunkCols || 2;
         const cr = this.worldMeta.chunkRows || 2;
         const cw = drawW / cc;
         const ch = drawH / cr;
         for (const chunk of this.worldMeta.chunks) {
-          const cx = left + chunk.col * cw;
-          const cy = top + chunk.row * ch;
-          if (cx + cw < -2 || cx > this.viewW + 2 || cy + ch < -2 || cy > this.viewH + 2) continue;
-          ctx.drawImage(chunk.img, cx, cy, cw + 0.5, ch + 0.5);
+          const cx = Math.floor(left + chunk.col * cw);
+          const cy = Math.floor(top + chunk.row * ch);
+          const dw = Math.ceil(cw) + 1;
+          const dh = Math.ceil(ch) + 1;
+          if (cx + dw < -2 || cx > this.viewW + 2 || cy + dh < -2 || cy > this.viewH + 2) continue;
+          ctx.drawImage(chunk.img, cx, cy, dw, dh);
         }
       } else {
         ctx.drawImage(this.worldMeta.bakedImage, left, top, drawW, drawH);

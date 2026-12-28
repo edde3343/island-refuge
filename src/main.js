@@ -9,7 +9,7 @@ import {
   canAddToInventory, addToInventory, removeFromInventory, consumeFromTotal,
   addToStorage, dropHeaviestStack, pickDailyOrders, isOnBelt,
 } from './state.js?v=83';
-import { Renderer } from './renderer.js?v=94';
+import { Renderer } from './renderer.js?v=97';
 import { sfx } from './audio.js';
 import { createGuide } from './guide.js?v=83';
 import {
@@ -161,6 +161,7 @@ const worldMeta = {
   grid: null,
   bakedImage: null,
   useBaked: false,
+  loading: true,
 };
 const renderer = new Renderer(canvas, minimapCanvas, world, worldMeta);
 
@@ -204,6 +205,8 @@ const renderer = new Renderer(canvas, minimapCanvas, world, worldMeta);
     applyBakedWorldLayout();
   } catch {
     // Тихий откат на процедурную карту
+  } finally {
+    worldMeta.loading = false;
   }
 })();
 
