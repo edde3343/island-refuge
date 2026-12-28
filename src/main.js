@@ -450,21 +450,9 @@ const SOLID_STRUCT_RADII = {
 };
 
 function isWalkable(wx, wy) {
-  // Не позволяем проходить сквозь здания и постройки базы
-  for (const st of world.structures) {
-    const rad = SOLID_STRUCT_RADII[st.id];
-    if (rad && Math.hypot(wx - st.x, wy - st.y) < rad) return false;
-  }
   if (worldMeta.useBaked) {
     const b = getBakedBounds();
-    if (wx < b.minX + 0.8 || wx > b.maxX - 0.8 || wy < b.minY + 0.8 || wy > b.maxY - 0.8) return false;
-    if (worldMeta.grid) {
-      const gx = Math.floor(((wx - b.minX) / b.bw) * worldMeta.cols);
-      const gy = Math.floor(((wy - b.minY) / b.bh) * worldMeta.rows);
-      const cell = worldMeta.grid[gy]?.[gx];
-      if (cell === 'water' || cell === 'rock') return false;
-    }
-    return true;
+    return wx >= b.minX + 0.5 && wx <= b.maxX - 0.5 && wy >= b.minY + 0.5 && wy <= b.maxY - 0.5;
   }
   const tx = Math.floor(wx);
   const ty = Math.floor(wy);
