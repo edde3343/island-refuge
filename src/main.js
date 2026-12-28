@@ -170,7 +170,7 @@ const renderer = new Renderer(canvas, minimapCanvas, world, worldMeta);
 (async function loadBakedWorld() {
   if (!USE_BAKED_MAP) return;
   try {
-    const res = await fetch('./assets/world_map_meta.json?v=111', { cache: 'no-cache' });
+    const res = await fetch('./assets/world_map_meta.json?v=116', { cache: 'no-cache' });
     if (!res.ok) return;
     const meta = await res.json();
     if (!meta || !meta.mapW || !meta.mapH || !meta.cols || !meta.rows) return;
@@ -188,7 +188,7 @@ const renderer = new Renderer(canvas, minimapCanvas, world, worldMeta);
       }));
       if (arr.every(Boolean)) loadedChunks = arr;
     }
-    const img = (await tryImg('./assets/world_map.png?v=111')) || (await tryImg('./assets/world_map.webp?v=111'));
+    const img = (await tryImg('./assets/world_map.png?v=116')) || (await tryImg('./assets/world_map.webp?v=116'));
     if (!img && !loadedChunks) return;
     worldMeta.mapW = Number(meta.mapW) || worldMeta.mapW;
     worldMeta.mapH = Number(meta.mapH) || worldMeta.mapH;
