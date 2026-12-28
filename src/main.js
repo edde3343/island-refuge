@@ -9,7 +9,7 @@ import {
   canAddToInventory, addToInventory, removeFromInventory, consumeFromTotal,
   addToStorage, dropHeaviestStack, pickDailyOrders, isOnBelt,
 } from './state.js?v=83';
-import { Renderer } from './renderer.js?v=120';
+import { Renderer } from './renderer.js?v=121';
 import { sfx } from './audio.js';
 import { createGuide } from './guide.js?v=83';
 import {
@@ -2885,6 +2885,23 @@ function update(dt) {
   const camFollow = 1 - Math.exp(-dt * 10);
   cam.x += (p.x - cam.x) * camFollow;
   cam.y += (p.y - cam.y) * camFollow;
+
+  // Не показываем пустой фон за краями запечённой карты
+  if (worldMeta.useBaked) {
+    const b = getBakedBounds();
+    const halfViewW = renderer.viewW / (2 * TILE_SIZE * cam.zoom);
+    const halfViewH = renderer.viewH / (2 * TILE_SIZE * cam.zoom);
+    if (b.bw > halfViewW * 2) {
+      cam.x = Math.max(b.minX + halfViewW, Math.min(b.maxX - halfViewW, cam.x));
+    } else {
+      cam.x = (b.minX + b.maxX) * 0.5;
+    }
+    if (b.bh > halfViewH * 2) {
+      cam.y = Math.max(b.minY + halfViewH, Math.min(b.maxY - halfViewH, cam.y));
+    } else {
+      cam.y = (b.minY + b.maxY) * 0.5;
+    }
+  }
 
   // Респавн нод в случайном месте своего биома
   for (const n of world.nodes) {

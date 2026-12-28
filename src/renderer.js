@@ -113,19 +113,14 @@ export class Renderer {
     loadTex('path', './assets/tex_path.jpg?v=78');
     loadTex('water', './assets/tex_water.jpg?v=78');
     loadTex('shore_strip', './assets/shore_strip.jpg?v=78');
-    loadTex('deco_grass', './assets/deco_grass.png?v=77');
-    loadTex('deco_fern', './assets/deco_fern.png?v=78');
-    loadTex('deco_path', './assets/deco_path.png?v=77');
-    loadTex('cliff_ledge', './assets/cliff_ledge.png?v=78');
-    loadTex('cliff_corner', './assets/cliff_corner.png?v=77');
 
     this.groundCache = this.buildGroundCache();
-    this.terrainProps = this.buildTerrainProps();
+    this.terrainProps = [];
     this.time = 0;
   }
 
   buildTerrainProps() {
-    const props = [];
+    return [];
     const hash = (x, y, s = 1) => {
       const h = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453;
       return h - Math.floor(h);
