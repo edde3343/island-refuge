@@ -426,10 +426,11 @@ export class Renderer {
       );
     }
 
-    // Анимированная пена у берега
-    ctx.fillStyle = 'rgba(246, 235, 212, 0.35)';
-    const wave = Math.sin(this.time * 2.2) * 3;
-    for (let y = minTy; y < maxTy; y++) {
+    // Анимированная пена у берега (только для процедурной карты)
+    if (!this.worldMeta?.useBaked) {
+      ctx.fillStyle = 'rgba(246, 235, 212, 0.35)';
+      const wave = Math.sin(this.time * 2.2) * 3;
+      for (let y = minTy; y < maxTy; y++) {
       for (let x = minTx; x < maxTx; x++) {
         const idx = y * MAP_SIZE + x;
         if (this.world.tiles[idx] !== 'water') continue;
@@ -445,6 +446,7 @@ export class Renderer {
         ctx.arc(s.x, s.y, Math.max(2, r), 0, Math.PI * 2);
         ctx.fill();
       }
+    }
     }
 
     // Собираем все объекты для Y-сортировки

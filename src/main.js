@@ -9,7 +9,7 @@ import {
   canAddToInventory, addToInventory, removeFromInventory, consumeFromTotal,
   addToStorage, dropHeaviestStack, pickDailyOrders, isOnBelt,
 } from './state.js?v=83';
-import { Renderer } from './renderer.js?v=108';
+import { Renderer } from './renderer.js?v=110';
 import { sfx } from './audio.js';
 import { createGuide } from './guide.js?v=83';
 import {
@@ -234,22 +234,22 @@ function applyBakedWorldLayout() {
     return g2w(59, 32);
   };
 
-  // Размещаем постройки базы на широкой пустой центральной поляне (col 50..76, row 34..50)
+  // Размещаем постройки базы на широкой солнечной поляне в центре (col 46..72, row 44..56)
   const strSpots = {
-    house: [58, 38],
-    barn: [52, 40],
-    campfire: [64, 42],
-    kiln: [69, 38],
-    workbench: [72, 41],
-    smelter: [74, 45],
-    loom: [53, 46],
-    kitchen: [57, 48],
-    engineering: [73, 49],
-    lab: [75, 38],
-    garden1: [66, 48],
-    trader: [61, 50],
-    ferryman: [76, 57],
-    pier: [82, 61],
+    house: [52, 46],
+    barn: [46, 48],
+    campfire: [58, 48],
+    kiln: [64, 46],
+    workbench: [66, 49],
+    smelter: [68, 52],
+    loom: [48, 53],
+    kitchen: [53, 54],
+    engineering: [66, 55],
+    lab: [72, 44],
+    garden1: [60, 54],
+    trader: [56, 56],
+    ferryman: [64, 62],
+    pier: [66, 65],
   };
   for (const st of world.structures) {
     const sp = strSpots[st.id];
@@ -260,11 +260,11 @@ function applyBakedWorldLayout() {
     }
   }
 
-  // Аванпосты в центрах своих биомов
+  // Аванпосты в центрах своих биомов новой карты
   const opSpots = {
-    outpost_pine: [32, 24],
-    outpost_quarry: [61, 20],
-    outpost_cliff: [96, 17],
+    outpost_pine: [22, 22],
+    outpost_quarry: [68, 22],
+    outpost_cliff: [102, 22],
   };
   for (const o of OUTPOSTS) {
     const sp = opSpots[o.id];
@@ -276,7 +276,7 @@ function applyBakedWorldLayout() {
   }
 
   // Старт / проверка позиции игрока: в центре поляны у костра
-  const spawnPos = snapCell(64, 44);
+  const spawnPos = snapCell(58, 50);
   worldMeta.spawn = { x: spawnPos.x, y: spawnPos.y };
   if (!isWalkable(state.player.x, state.player.y)) {
     state.player.x = spawnPos.x;
@@ -285,14 +285,14 @@ function applyBakedWorldLayout() {
     cam.y = spawnPos.y;
   }
 
-  // Биомные зоны для осмысленного спавна ресурсов
+  // Биомные зоны для осмысленного спавна ресурсов на новой карте
   const biomeBox = {
-    pine:   [14, 46, 14, 34],
-    quarry: [46, 76, 10, 30],
-    cliff:  [78, 110, 10, 32],
-    swamp:  [14, 46, 40, 62],
-    city:   [80, 114, 34, 58],
-    beach:  [48, 86, 52, 64],
+    pine:   [12, 42, 12, 34],
+    quarry: [48, 82, 8, 28],
+    cliff:  [84, 114, 10, 32],
+    swamp:  [12, 42, 40, 64],
+    city:   [92, 118, 32, 54],
+    beach:  [52, 84, 58, 66],
   };
   const typeToBiome = {
     tree: 'pine', bush: 'pine', log: 'pine', mushroom: 'pine',
