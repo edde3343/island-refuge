@@ -152,7 +152,7 @@ const canvas = document.getElementById('gameCanvas');
 const minimapCanvas = document.getElementById('minimapCanvas');
 const world = generateWorld();
 const state = loadState();
-const USE_BAKED_MAP = true;
+const USE_BAKED_MAP = false;
 const worldMeta = {
   mapW: 4800,
   mapH: 2400,
