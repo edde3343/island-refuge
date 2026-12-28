@@ -296,10 +296,10 @@ function applyBakedWorldLayout() {
     }
   }
 
-  // Старт / проверка позиции игрока: в центре поляны у костра
-  const spawnPos = snapCell(58, 50);
+  // Старт / проверка позиции игрока: в центре солнечной поляны
+  const spawnPos = g2w(68, 42);
   worldMeta.spawn = { x: spawnPos.x, y: spawnPos.y };
-  if (!isWalkable(state.player.x, state.player.y)) {
+  if (!isWalkable(state.player.x, state.player.y) || Math.hypot(state.player.x - spawnPos.x, state.player.y - spawnPos.y) > 40) {
     state.player.x = spawnPos.x;
     state.player.y = spawnPos.y;
     cam.x = spawnPos.x;
@@ -406,6 +406,9 @@ for (const o of OUTPOSTS) {
 function resize() {
   renderer.resize(window.innerWidth, window.innerHeight);
   cam.zoom = clampCamZoom(cam.zoom);
+  if (typeof enemies !== 'undefined') {
+    renderer.render(state, cam, enemies, particles, popups, 0, inspectInfo);
+  }
 }
 window.addEventListener('resize', resize);
 resize();
@@ -471,13 +474,13 @@ const SOLID_STRUCT_RADII = {
 };
 
 function isWalkable(wx, wy) {
-  for (const st of world.structures) {
-    const rad = SOLID_STRUCT_RADII[st.id];
-    if (rad && Math.hypot(wx - st.x, wy - st.y) < rad) return false;
-  }
   if (worldMeta.useBaked) {
     const b = getBakedBounds();
     return wx >= b.minX + 1.0 && wx <= b.maxX - 1.0 && wy >= b.minY + 1.0 && wy <= b.maxY - 1.0;
+  }
+  for (const st of world.structures) {
+    const rad = SOLID_STRUCT_RADII[st.id];
+    if (rad && Math.hypot(wx - st.x, wy - st.y) < rad) return false;
   }
   const tx = Math.floor(wx);
   const ty = Math.floor(wy);
