@@ -152,7 +152,7 @@ const canvas = document.getElementById('gameCanvas');
 const minimapCanvas = document.getElementById('minimapCanvas');
 const world = generateWorld();
 const state = loadState();
-const USE_BAKED_MAP = false;
+const USE_BAKED_MAP = true;
 const worldMeta = {
   mapW: 4800,
   mapH: 2400,
@@ -170,7 +170,7 @@ const renderer = new Renderer(canvas, minimapCanvas, world, worldMeta);
 (async function loadBakedWorld() {
   if (!USE_BAKED_MAP) return;
   try {
-    const res = await fetch('./assets/world_map_meta.json?v=102', { cache: 'no-cache' });
+    const res = await fetch('./assets/world_map_meta.json?v=104', { cache: 'no-cache' });
     if (!res.ok) return;
     const meta = await res.json();
     if (!meta || !meta.mapW || !meta.mapH || !meta.cols || !meta.rows) return;
@@ -188,7 +188,7 @@ const renderer = new Renderer(canvas, minimapCanvas, world, worldMeta);
       }));
       if (arr.every(Boolean)) loadedChunks = arr;
     }
-    const img = (await tryImg('./assets/world_map.png?v=102')) || (await tryImg('./assets/world_map.webp?v=95'));
+    const img = (await tryImg('./assets/world_map.png?v=104')) || (await tryImg('./assets/world_map.webp?v=95'));
     if (!img && !loadedChunks) return;
     worldMeta.mapW = Number(meta.mapW) || worldMeta.mapW;
     worldMeta.mapH = Number(meta.mapH) || worldMeta.mapH;
