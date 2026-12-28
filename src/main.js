@@ -9,7 +9,7 @@ import {
   canAddToInventory, addToInventory, removeFromInventory, consumeFromTotal,
   addToStorage, dropHeaviestStack, pickDailyOrders, isOnBelt,
 } from './state.js?v=83';
-import { Renderer } from './renderer.js?v=113';
+import { Renderer } from './renderer.js?v=120';
 import { sfx } from './audio.js';
 import { createGuide } from './guide.js?v=83';
 import {
@@ -152,7 +152,7 @@ const canvas = document.getElementById('gameCanvas');
 const minimapCanvas = document.getElementById('minimapCanvas');
 const world = generateWorld();
 const state = loadState();
-const USE_BAKED_MAP = false;
+const USE_BAKED_MAP = true;
 const worldMeta = {
   mapW: 4800,
   mapH: 2400,

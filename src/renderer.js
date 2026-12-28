@@ -407,17 +407,8 @@ export class Renderer {
         ctx.drawImage(this.worldMeta.bakedImage, left, top, drawW, drawH);
       }
     } else {
-      ctx.drawImage(
-        this.groundCache,
-        minTx * pxPerTile,
-        minTy * pxPerTile,
-        (maxTx - minTx) * pxPerTile,
-        (maxTy - minTy) * pxPerTile,
-        dstTL.x,
-        dstTL.y,
-        dstW,
-        dstH
-      );
+      ctx.fillStyle = '#27889b';
+      ctx.fillRect(0, 0, this.viewW, this.viewH);
     }
 
     // Анимированная пена у берега (только для процедурной карты)
