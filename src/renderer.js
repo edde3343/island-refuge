@@ -619,7 +619,7 @@ export class Renderer {
   }
 
   drawPlayer(ctx, p, x, y, z) {
-    this.drawShadow(ctx, x, y + 4 * z, 18 * z, 8 * z);
+    this.drawShadow(ctx, x, y + 5 * z, 24 * z, 10 * z);
     const bob = Math.sin(p.walkPhase * 10) * 3 * z;
     const tilt = p.mineAnim > 0 ? Math.sin(p.mineAnim * 24) * 0.22 * p.facing : 0;
 
@@ -635,16 +635,16 @@ export class Renderer {
       const frame = Math.floor(p.walkPhase * 9) % frames;
       const fw = this.heroWalkImg.naturalWidth / frames;
       const fh = this.heroWalkImg.naturalHeight;
-      const h = 86 * z;
+      const h = 126 * z;
       const w = h * (fw / fh);
-      ctx.drawImage(this.heroWalkImg, frame * fw, 0, fw, fh, -w * 0.5, -h + 8 * z, w, h);
+      ctx.drawImage(this.heroWalkImg, frame * fw, 0, fw, fh, -w * 0.5, -h + 10 * z, w, h);
     } else if (this.heroReady) {
-      const h = 86 * z;
+      const h = 126 * z;
       const w = h * (this.heroImg.width / this.heroImg.height);
-      ctx.drawImage(this.heroImg, -w * 0.5, -h + 8 * z, w, h);
+      ctx.drawImage(this.heroImg, -w * 0.5, -h + 10 * z, w, h);
     } else {
       ctx.fillStyle = '#3d8b8c';
-      ctx.fillRect(-14 * z, -52 * z, 28 * z, 44 * z);
+      ctx.fillRect(-18 * z, -68 * z, 36 * z, 58 * z);
     }
     ctx.restore();
 

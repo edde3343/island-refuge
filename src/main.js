@@ -9,7 +9,7 @@ import {
   canAddToInventory, addToInventory, removeFromInventory, consumeFromTotal,
   addToStorage, dropHeaviestStack, pickDailyOrders, isOnBelt,
 } from './state.js?v=83';
-import { Renderer } from './renderer.js?v=99';
+import { Renderer } from './renderer.js?v=101';
 import { sfx } from './audio.js';
 import { createGuide } from './guide.js?v=83';
 import {
@@ -333,14 +333,14 @@ function isMobileViewport() {
   return window.innerWidth <= 900 || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
 }
 function getZoomLimits() {
-  return isMobileViewport() ? { min: 0.4, max: 0.65 } : { min: 0.65, max: 1.85 };
+  return isMobileViewport() ? { min: 0.2, max: 0.4 } : { min: 0.65, max: 1.85 };
 }
 function clampCamZoom(z) {
   const { min, max } = getZoomLimits();
   return Math.max(min, Math.min(max, z));
 }
 
-const cam = { x: state.player.x, y: state.player.y, zoom: isMobileViewport() ? 0.65 : 1.0 };
+const cam = { x: state.player.x, y: state.player.y, zoom: isMobileViewport() ? 0.4 : 1.0 };
 const keys = {};
 let moveTarget = null;
 let enemies = [];
