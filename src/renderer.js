@@ -343,8 +343,8 @@ export class Renderer {
 
   worldToScreen(wx, wy, cam) {
     return {
-      x: Math.round((wx - cam.x) * TILE_SIZE * cam.zoom + this.viewW * 0.5),
-      y: Math.round((wy - cam.y) * TILE_SIZE * cam.zoom + this.viewH * 0.5),
+      x: (wx - cam.x) * TILE_SIZE * cam.zoom + this.viewW * 0.5,
+      y: (wy - cam.y) * TILE_SIZE * cam.zoom + this.viewH * 0.5,
     };
   }
 
@@ -359,6 +359,13 @@ export class Renderer {
     this.time += dt;
     const ctx = this.ctx;
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    // Привязка камеры к сетке физических пикселей убирает дрожание объектов и ресурсов относительно карты
+    const pxScale = Math.max(0.01, TILE_SIZE * cam.zoom * this.dpr);
+    cam = {
+      x: Math.round(cam.x * pxScale) / pxScale,
+      y: Math.round(cam.y * pxScale) / pxScale,
+      zoom: cam.zoom,
+    };
 
     // Фон — бирюзовая вода
     ctx.fillStyle = '#27889b';
