@@ -9,7 +9,7 @@ import {
   canAddToInventory, addToInventory, removeFromInventory, consumeFromTotal,
   addToStorage, dropHeaviestStack, pickDailyOrders, isOnBelt,
 } from './state.js?v=83';
-import { Renderer } from './renderer.js?v=112';
+import { Renderer } from './renderer.js?v=113';
 import { sfx } from './audio.js';
 import { createGuide } from './guide.js?v=83';
 import {
@@ -2605,7 +2605,7 @@ if (state.started) {
 // ---------- ГЛАВНЫЙ ЦИКЛ ----------
 let lastTs = performance.now();
 function loop(ts) {
-  const dt = Math.min(0.05, (ts - lastTs) / 1000);
+  const dt = Math.max(0, Math.min(0.05, (ts - lastTs) / 1000));
   lastTs = ts;
 
   fpsFrames++;
@@ -2853,9 +2853,10 @@ function update(dt) {
     p.energy = Math.max(0, p.energy - dt * 2.5);
   }
 
-  // Плавная камера
-  cam.x += (p.x - cam.x) * Math.min(1, dt * 8);
-  cam.y += (p.y - cam.y) * Math.min(1, dt * 8);
+  // Плавная частотонезависимая камера (без рывков при скачках FPS)
+  const camFollow = 1 - Math.exp(-dt * 10);
+  cam.x += (p.x - cam.x) * camFollow;
+  cam.y += (p.y - cam.y) * camFollow;
 
   // Респавн нод в случайном месте своего биома
   for (const n of world.nodes) {
