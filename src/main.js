@@ -167,7 +167,7 @@ const renderer = new Renderer(canvas, minimapCanvas, world, worldMeta);
 // Пассивная загрузка запечённой карты (тихий откат на generateWorld, если файлов нет)
 (async function loadBakedWorld() {
   try {
-    const res = await fetch('./assets/world_map_meta.json?v=94', { cache: 'no-cache' });
+    const res = await fetch('./assets/world_map_meta.json?v=95', { cache: 'no-cache' });
     if (!res.ok) return;
     const meta = await res.json();
     if (!meta || !meta.mapW || !meta.mapH || !meta.cols || !meta.rows) return;
@@ -185,7 +185,7 @@ const renderer = new Renderer(canvas, minimapCanvas, world, worldMeta);
       }));
       if (arr.every(Boolean)) loadedChunks = arr;
     }
-    const img = (await tryImg('./assets/world_map.webp?v=93')) || (await tryImg('./assets/world_map.png?v=93'));
+    const img = (await tryImg('./assets/world_map.webp?v=95')) || (await tryImg('./assets/world_map.png?v=95'));
     if (!img && !loadedChunks) return;
     worldMeta.mapW = Number(meta.mapW) || worldMeta.mapW;
     worldMeta.mapH = Number(meta.mapH) || worldMeta.mapH;
@@ -229,22 +229,22 @@ function applyBakedWorldLayout() {
     return g2w(59, 32);
   };
 
-  // Размещаем постройки базы на просторной центральной поляне (col 52..76, row 36..49)
+  // Размещаем постройки базы на широкой пустой центральной поляне (col 50..76, row 34..50)
   const strSpots = {
-    house: [59, 39],
-    barn: [53, 41],
+    house: [58, 38],
+    barn: [52, 40],
     campfire: [64, 42],
-    kiln: [69, 39],
-    workbench: [71, 42],
-    smelter: [73, 45],
-    loom: [54, 46],
-    kitchen: [58, 47],
-    engineering: [74, 48],
-    lab: [76, 41],
+    kiln: [69, 38],
+    workbench: [72, 41],
+    smelter: [74, 45],
+    loom: [53, 46],
+    kitchen: [57, 48],
+    engineering: [73, 49],
+    lab: [75, 38],
     garden1: [66, 48],
     trader: [61, 50],
-    ferryman: [72, 57],
-    pier: [75, 62],
+    ferryman: [76, 57],
+    pier: [82, 61],
   };
   for (const st of world.structures) {
     const sp = strSpots[st.id];
@@ -255,11 +255,11 @@ function applyBakedWorldLayout() {
     }
   }
 
-  // Аванпосты в центрах своих биомов на едином острове
+  // Аванпосты в центрах своих биомов
   const opSpots = {
-    outpost_pine: [32, 22],
-    outpost_quarry: [62, 18],
-    outpost_cliff: [95, 22],
+    outpost_pine: [32, 24],
+    outpost_quarry: [61, 20],
+    outpost_cliff: [96, 17],
   };
   for (const o of OUTPOSTS) {
     const sp = opSpots[o.id];
@@ -270,7 +270,7 @@ function applyBakedWorldLayout() {
     }
   }
 
-  // Старт / проверка позиции игрока: всегда в центре поляны у костра
+  // Старт / проверка позиции игрока: в центре поляны у костра
   const spawnPos = snapCell(64, 44);
   worldMeta.spawn = { x: spawnPos.x, y: spawnPos.y };
   if (!isWalkable(state.player.x, state.player.y)) {
@@ -280,18 +280,38 @@ function applyBakedWorldLayout() {
     cam.y = spawnPos.y;
   }
 
-  // Переносим все ресурсные ноды на проходимые участки суши запечённой карты
+  // Биомные зоны для осмысленного спавна ресурсов
+  const biomeBox = {
+    pine:   [14, 46, 14, 34],
+    quarry: [46, 76, 10, 30],
+    cliff:  [78, 110, 10, 32],
+    swamp:  [14, 46, 40, 62],
+    city:   [80, 114, 34, 58],
+    beach:  [48, 86, 52, 64],
+  };
+  const typeToBiome = {
+    tree: 'pine', bush: 'pine', log: 'pine', mushroom: 'pine',
+    rock: 'quarry', copper: 'quarry', iron: 'quarry', coal: 'quarry',
+    gold: 'cliff', relic: 'cliff', sample: 'cliff',
+    clay: 'swamp', spore: 'swamp',
+    scrap: 'city', crate: 'city', battery: 'city',
+    shell: 'beach',
+  };
+
+  // Переносим все ресурсные ноды в свои биомы на проходимую сушу
   const placed = [];
   for (const n of world.nodes) {
+    const bKey = typeToBiome[n.type] || 'pine';
+    const [x0, x1, y0, y1] = biomeBox[bKey];
     let ok = false;
     for (let attempt = 0; attempt < 60; attempt++) {
-      const gx = 2 + Math.floor(Math.random() * Math.max(1, worldMeta.cols - 4));
-      const gy = 2 + Math.floor(Math.random() * Math.max(1, worldMeta.rows - 4));
+      const gx = x0 + Math.floor(Math.random() * (x1 - x0));
+      const gy = y0 + Math.floor(Math.random() * (y1 - y0));
       if (!isCellLand(gx, gy)) continue;
       const pos = g2w(gx, gy);
       if (world.structures.some(st => Math.hypot(st.x - pos.x, st.y - pos.y) < 2.2)) continue;
-      if (OUTPOSTS.some(o => Math.hypot(o.x - pos.x, o.y - pos.y) < 2.5)) continue;
-      if (placed.some(q => Math.hypot(q.x - pos.x, q.y - pos.y) < 1.3)) continue;
+      if (OUTPOSTS.some(o => Math.hypot(o.x - pos.x, o.y - pos.y) < 2.4)) continue;
+      if (placed.some(q => Math.hypot(q.x - pos.x, q.y - pos.y) < 1.25)) continue;
       n.x = pos.x;
       n.y = pos.y;
       placed.push(pos);
@@ -299,7 +319,7 @@ function applyBakedWorldLayout() {
       break;
     }
     if (!ok) {
-      const pos = snapCell(52 + Math.floor(Math.random() * 18), 28 + Math.floor(Math.random() * 9));
+      const pos = snapCell(Math.floor((x0 + x1) / 2), Math.floor((y0 + y1) / 2));
       n.x = pos.x;
       n.y = pos.y;
     }
