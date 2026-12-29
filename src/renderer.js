@@ -1,5 +1,5 @@
 // 2.5D Canvas-рендер в тёплом иллюстрированном стиле с Y-сортировкой, lightmap и кэшем тайлов
-import { MAP_SIZE, TILE_SIZE, OUTPOSTS } from './data.js';
+import { MAP_SIZE, TILE_SIZE, OUTPOSTS } from './data.js?v=83';
 
 const TILE_COLORS = {
   water: '#5aa6ad',
@@ -1774,7 +1774,7 @@ export class Renderer {
         dw = h * ratio;
       }
       ctx.drawImage(im, (w - dw) * 0.5, (h - dh) * 0.5, dw, dh);
-    } else {
+    } else if (this.groundCache) {
       ctx.drawImage(this.groundCache, 0, 0, w, h);
     }
 

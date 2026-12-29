@@ -1,5 +1,5 @@
 import {
-  MAP_SIZE, BIOMES, ITEMS, STATIONS, RECIPES, HOUSE_LEVELS,
+  MAP_SIZE, TILE_SIZE, BIOMES, ITEMS, STATIONS, RECIPES, HOUSE_LEVELS,
   OUTPOSTS, BARTER_OFFERS, FURNITURE_ITEMS, FINAL_REQUIREMENT, TECH_TREE,
 } from './data.js?v=83';
 import { generateWorld, isInsideSafeZone } from './world.js?v=83';
@@ -188,7 +188,7 @@ const renderer = new Renderer(canvas, minimapCanvas, world, worldMeta);
       }));
       if (arr.every(Boolean)) loadedChunks = arr;
     }
-    const img = await tryImg('./assets/world_map.webp?v=126');
+    const img = loadedChunks ? null : await tryImg('./assets/world_map.webp?v=126');
     if (!img && !loadedChunks) return;
     worldMeta.mapW = Number(meta.mapW) || worldMeta.mapW;
     worldMeta.mapH = Number(meta.mapH) || worldMeta.mapH;
@@ -302,7 +302,7 @@ function applyBakedWorldLayout() {
   // Старт / проверка позиции игрока: в центре солнечной поляны
   const spawnPos = g2w(68, 42);
   worldMeta.spawn = { x: spawnPos.x, y: spawnPos.y };
-  if (!isWalkable(state.player.x, state.player.y) || Math.hypot(state.player.x - spawnPos.x, state.player.y - spawnPos.y) > 40) {
+  if (!isWalkable(state.player.x, state.player.y)) {
     state.player.x = spawnPos.x;
     state.player.y = spawnPos.y;
     cam.x = spawnPos.x;
@@ -479,7 +479,18 @@ const SOLID_STRUCT_RADII = {
 function isWalkable(wx, wy) {
   if (worldMeta.useBaked) {
     const b = getBakedBounds();
-    return wx >= b.minX + 1.0 && wx <= b.maxX - 1.0 && wy >= b.minY + 1.0 && wy <= b.maxY - 1.0;
+    if (wx < b.minX + 1.0 || wx > b.maxX - 1.0 || wy < b.minY + 1.0 || wy > b.maxY - 1.0) return false;
+    for (const st of world.structures) {
+      const rad = SOLID_STRUCT_RADII[st.id];
+      if (rad && Math.hypot(wx - st.x, wy - st.y) < rad) return false;
+    }
+    if (worldMeta.grid && worldMeta.cols > 0 && worldMeta.rows > 0) {
+      const gx = Math.floor(((wx - b.minX) / b.bw) * worldMeta.cols);
+      const gy = Math.floor(((wy - b.minY) / b.bh) * worldMeta.rows);
+      const cell = worldMeta.grid[gy]?.[gx];
+      if (cell === 'water' || cell === 'rock') return false;
+    }
+    return true;
   }
   for (const st of world.structures) {
     const rad = SOLID_STRUCT_RADII[st.id];
@@ -504,6 +515,42 @@ function canAfford(costObj) {
 }
 
 // ---------- ДЕЙСТВИЯ ИГРОКА ----------
+function getEnergyDiscount(kind) {
+  let mult = 1;
+  if (state.energyBuff && state.energyBuff.timer > 0) {
+    mult *= Math.max(0.2, 1 - (state.energyBuff.discount || 0));
+  }
+  const key = kind === 'atk' ? 'atkDiscount' : 'mineDiscount';
+  for (const s of state.inventory) {
+    const it = ITEMS[s.id];
+    if (it && it[key]) mult *= Math.max(0.2, 1 - it[key]);
+  }
+  return mult;
+}
+
+function giveItemOrStore(itemId, qty) {
+  const added = addToInventory(state, itemId, qty);
+  const rem = qty - added;
+  if (rem > 0) {
+    addToStorage(state, itemId, rem);
+    const it = ITEMS[itemId];
+    toast(`Рюкзак полон: +${rem} ${it ? it.name : itemId} отправлено на склад`);
+  }
+  return added;
+}
+
+function applyConsumableEffect(item) {
+  const p = state.player;
+  if (item.heal) p.hp = Math.min(p.maxHp, p.hp + item.heal);
+  if (item.energy) p.energy = Math.min(p.maxEnergy, p.energy + item.energy);
+  if (item.regenSec && item.regenRate) {
+    state.regenBuff = { timer: item.regenSec, rate: item.regenRate };
+  }
+  if (item.buffSec && item.buffDiscount) {
+    state.energyBuff = { timer: item.buffSec, discount: item.buffDiscount };
+  }
+}
+
 function performMineOrAttack() {
   const p = state.player;
   if (p.mineAnim > 0) return;
@@ -516,13 +563,14 @@ function performMineOrAttack() {
     if (d < bestEDist) { bestEDist = d; bestEnemy = e; }
   }
   if (bestEnemy) {
-    if (p.energy < 8) {
-      toast('Мало энергии для удара (нужно 8)! Отдохни у костра или на кровати.');
+    const atkCost = Math.max(1, Math.round(8 * getEnergyDiscount('atk')));
+    if (p.energy < atkCost) {
+      toast(`Мало энергии для удара (нужно ${atkCost})! Отдохни у костра или на кровати.`);
       return;
     }
     p.mineAnim = 0.28;
     p.facing = bestEnemy.x >= p.x ? 1 : -1;
-    p.energy = Math.max(0, p.energy - 8);
+    p.energy = Math.max(0, p.energy - atkCost);
     sfx.hit();
     const dmg = 14 + getBestToolTier(state) * 6;
     bestEnemy.hp -= dmg;
@@ -532,7 +580,7 @@ function performMineOrAttack() {
     if (bestEnemy.hp <= 0) {
       enemies = enemies.filter(x => x !== bestEnemy);
       state.stats.enemiesDefeated++;
-      addToInventory(state, 'hide', 1);
+      giveItemOrStore('hide', 1);
       addPopup(bestEnemy.x, bestEnemy.y - 1.1, '+1 Шкура', '#ffd966');
       if (bestEnemy.outpostId) {
         const op = state.outposts[bestEnemy.outpostId];
@@ -561,8 +609,9 @@ function performMineOrAttack() {
   }
 
   // Строгая проверка ДО добычи: энергия, уровень инструмента, место и вес
-  if (p.energy < 5) {
-    toast('Мало энергии (нужно 5)! Поешь или отдохни у костра.');
+  const mineCost = Math.max(1, Math.round(5 * getEnergyDiscount('mine')));
+  if (p.energy < mineCost) {
+    toast(`Мало энергии (нужно ${mineCost})! Поешь или отдохни у костра.`);
     return;
   }
   const toolTier = getBestToolTier(state);
@@ -578,7 +627,7 @@ function performMineOrAttack() {
 
   p.mineAnim = 0.28;
   p.facing = bestNode.x >= p.x ? 1 : -1;
-  p.energy = Math.max(0, p.energy - 5);
+  p.energy = Math.max(0, p.energy - mineCost);
   bestNode.hp -= 1 + Math.max(0, toolTier - 1);
   bestNode.hitTimer = 0.22;
   sfx.hit();
@@ -727,8 +776,8 @@ function performInteract() {
     updateHud();
   } else if (near.interact === 'garden') {
     if (state.garden.stage === 2) {
-      addToInventory(state, 'berries', 3);
-      addToInventory(state, 'herb', 1);
+      giveItemOrStore('berries', 3);
+      giveItemOrStore('herb', 1);
       state.garden.stage = 1;
       state.garden.timer = 75;
       toast('Урожай собран! +3 Ягоды, +1 Трава');
@@ -763,13 +812,14 @@ function useHotbarSlot(index) {
   const itemId = state.hotbar[index];
   const item = ITEMS[itemId];
   if (!item) return;
-  if (item.cat === 'food') {
+  if (item.cat === 'food' || item.cat === 'buff') {
     if (countInInventory(state, itemId) > 0) {
       removeFromInventory(state, itemId, 1);
-      state.player.hp = Math.min(state.player.maxHp, state.player.hp + (item.heal || 0));
-      state.player.energy = Math.min(state.player.maxEnergy, state.player.energy + (item.energy || 0));
-      addPopup(state.player.x, state.player.y - 1.0, `+${item.heal} HP / +${item.energy} ⚡`, '#9effa1');
-      toast(`Съедено: ${item.name}`);
+      applyConsumableEffect(item);
+      if (item.heal || item.energy) {
+        addPopup(state.player.x, state.player.y - 1.0, `+${item.heal || 0} HP / +${item.energy || 0} ⚡`, '#9effa1');
+      }
+      toast(`${item.cat === 'buff' ? 'Использовано' : 'Съедено'}: ${item.name}`);
     }
   } else if (itemId === 'lantern') {
     toggleLantern();
@@ -878,8 +928,7 @@ window.addEventListener('keydown', (e) => {
   if (isCodeBound('mine', e.code)) { e.preventDefault(); performMineOrAttack(); }
   if (isCodeBound('interact', e.code)) performInteract();
   if (!e.repeat && isCodeBound('lantern', e.code)) {
-    state.player.lanternOn = !state.player.lanternOn;
-    toast(state.player.lanternOn ? 'Фонарь включён' : 'Фонарь выключен');
+    toggleLantern();
   }
   for (let i = 1; i <= 8; i++) {
     if (isCodeBound(`slot${i}`, e.code)) { useHotbarSlot(i - 1); break; }
@@ -1102,7 +1151,7 @@ const QUESTS = [
     progress: () => state.campfireUsed ? '1 / 1' : '0 / 1',
     done: () => !!state.campfireUsed,
     rewardText: '+5🪙, +1 Ягода',
-    reward: () => { state.coins += 5; addToInventory(state, 'berries', 1); },
+    reward: () => { state.coins += 5; giveItemOrStore('berries', 1); },
     hint: () => `Костёр находится рядом с домом. Нажми ${actHint()}, чтобы восстановить HP и энергию.`,
   },
   {
@@ -1259,6 +1308,7 @@ document.getElementById('quest-tracker').onclick = () => {
   activeTab = 'quest';
   resetInputState();
   overlay.classList.add('open');
+  window.UILayout?.setMenuOpen(true);
   panelTitle.textContent = `🎯 ${q.title}`;
   const descText = typeof q.desc === 'function' ? q.desc() : q.desc;
   const hintText = typeof q.hint === 'function' ? q.hint() : q.hint;
@@ -1660,6 +1710,9 @@ const CAT_NAMES = {
   res: 'Ресурс',
   mat: 'Материал / полуфабрикат',
   food: 'Еда / восстановление',
+  buff: 'Усиление / бафф',
+  gear: 'Снаряжение',
+  upgrade: 'Улучшение',
   tool: 'Инструмент',
   armor: 'Броня',
   final: 'Деталь спасения',
@@ -1775,6 +1828,7 @@ function openGuideModal() {
   activeTab = 'guide';
   resetInputState();
   overlay.classList.add('open');
+  window.UILayout?.setMenuOpen(true);
   panelTitle.textContent = 'ℹ️ Справочник новичка';
   panelBody.innerHTML = `
     <div class="grid-cards">
@@ -1890,6 +1944,7 @@ function assignToBelt(itemId, slotIndex) {
 function openBackpack() {
   activeTab = 'backpack';
   overlay.classList.add('open');
+  window.UILayout?.setMenuOpen(true);
   document.body.classList.add('backpack-open');
   const limits = getBackpackLimits(state);
   const wKg = (getInventoryWeight(state) / 1000).toFixed(1);
@@ -1902,8 +1957,8 @@ function openBackpack() {
     if (!it) return '';
     const stackKg = ((it.weight * s.qty) / 1000).toFixed(1);
     const beltAllowed = canGoOnBelt(s.id);
-    const useBtn = it.cat === 'food'
-      ? `<button class="btn green" data-bp-use="${s.id}" title="+${it.heal || 0} HP / +${it.energy || 0} ⚡">Съесть</button>`
+    const useBtn = (it.cat === 'food' || it.cat === 'buff')
+      ? `<button class="btn green" data-bp-use="${s.id}" title="+${it.heal || 0} HP / +${it.energy || 0} ⚡">${it.cat === 'buff' ? 'Применить' : 'Съесть'}</button>`
       : s.id === 'lantern'
         ? `<button class="btn gold" data-bp-use="${s.id}">${state.player.lanternOn ? 'Выкл.' : 'Вкл.'}</button>`
         : '';
@@ -1939,14 +1994,12 @@ function openBackpack() {
       const id = btn.dataset.bpUse;
       const it = ITEMS[id];
       if (!it) return;
-      if (it.cat === 'food' && countInInventory(state, id) > 0) {
+      if ((it.cat === 'food' || it.cat === 'buff') && countInInventory(state, id) > 0) {
         removeFromInventory(state, id, 1);
-        state.player.hp = Math.min(state.player.maxHp, state.player.hp + (it.heal || 0));
-        state.player.energy = Math.min(state.player.maxEnergy, state.player.energy + (it.energy || 0));
-        toast(`Съедено: ${it.name}`);
+        applyConsumableEffect(it);
+        toast(`${it.cat === 'buff' ? 'Использовано' : 'Съедено'}: ${it.name}`);
       } else if (id === 'lantern') {
-        state.player.lanternOn = !state.player.lanternOn;
-        toast(state.player.lanternOn ? 'Фонарь включён' : 'Фонарь выключен');
+        toggleLantern();
       }
       updateHud();
       openBackpack();
@@ -2208,6 +2261,7 @@ function renderTab() {
     panelTitle.textContent = '📦 Рюкзак и Склад';
     const invHtml = state.inventory.map(s => {
       const it = ITEMS[s.id];
+      if (!it) return '';
       return `<div class="item-tile">
         <span class="item-tile-qty">×${s.qty}</span>
         <div class="item-tile-icon">${it.icon}</div>
@@ -2423,7 +2477,10 @@ function renderTab() {
         state.shopUpgrades.push(u.id);
         if (u.furn) {
           if (!Array.isArray(state.furniture)) state.furniture = [];
-          if (!state.furniture.includes(u.id)) state.furniture.push(u.id);
+          if (!state.furniture.some(x => x && x.id === u.id)) {
+            const idx = state.furniture.length;
+            state.furniture.push({ id: u.id, x: 1 + (idx % 5), y: 1 + Math.floor(idx / 5) % 4 });
+          }
         }
         sfx.quest();
         toast(`Куплено: ${u.icon} ${u.name}!`);
@@ -2717,13 +2774,25 @@ function updateBackgroundTimers(dt) {
 function update(dt) {
   const anyModalOpen = (overlay && overlay.classList.contains('open')) ||
     (confirmOverlay && confirmOverlay.classList.contains('open'));
-  if (!anyModalOpen && !document.getElementById('hud-editor-bar') && window.UILayout?.isPaused()) {
+  const editorOpen = document.body.classList.contains('hud-editing') ||
+    !!document.getElementById('ui-layout-topbar');
+  if (!anyModalOpen && !editorOpen && window.UILayout?.isPaused()) {
     window.UILayout.setMenuOpen(false);
   }
   if (window.UILayout?.isPaused()) return;
   // Крафт, аванпосты, лавка и грядка продолжают работать даже в меню
   updateBackgroundTimers(dt);
   if (isGamePaused()) return;
+
+  if (state.regenBuff && state.regenBuff.timer > 0) {
+    state.regenBuff.timer -= dt;
+    state.player.hp = Math.min(state.player.maxHp, state.player.hp + state.regenBuff.rate * dt);
+    if (state.regenBuff.timer <= 0) state.regenBuff = null;
+  }
+  if (state.energyBuff && state.energyBuff.timer > 0) {
+    state.energyBuff.timer -= dt;
+    if (state.energyBuff.timer <= 0) state.energyBuff = null;
+  }
 
   updateTutorial(dt);
   if (inspectInfo && inspectInfo.timer > 0) {
@@ -3005,8 +3074,9 @@ function update(dt) {
   smokeTimer -= dt;
   if (smokeTimer <= 0) {
     smokeTimer = 0.45;
+    const house = world.structures.find(s => s.id === 'house');
     particles.push({
-      x: 47.9, y: 55.2,
+      x: house ? house.x + 0.35 : 47.9, y: house ? house.y - 1.3 : 55.2,
       vx: 0.3 + Math.random() * 0.25, vy: -0.9,
       color: 'rgba(246,235,212,0.55)', size: 5 + Math.random() * 3,
       life: 1.5, maxLife: 1.5,
@@ -3053,7 +3123,8 @@ function handlePlayerDefeat() {
     for (const [id, q] of Object.entries(state.lostBag?.items || {})) lostItems[id] = (lostItems[id] || 0) + q;
     state.lostBag = { x: p.x, y: p.y, items: lostItems };
   }
-  p.x = 92; p.y = 108;
+  const sp = (worldMeta.useBaked && worldMeta.spawn) ? worldMeta.spawn : { x: 92, y: 108 };
+  p.x = sp.x; p.y = sp.y;
   p.hp = p.maxHp; p.energy = p.maxEnergy;
   toast('Вы потеряли сознание и очнулись у костра! Лодочник может вернуть мешок.');
 }
@@ -3109,10 +3180,21 @@ requestAnimationFrame(loop);
       const cloudTs = Number(cloud?.lastSavedAt) || 0;
       const localTs = Number(state.lastSavedAt) || 0;
       if (cloud && cloudTs > localTs) {
-        localStorage.setItem(SAVE_KEY, JSON.stringify(cloud));
-        Object.assign(state, loadState());
-        updateHud();
-        toast('☁️ Прогресс загружен из облака Яндекс Игр.');
+        let applied = false;
+        try {
+          localStorage.setItem(SAVE_KEY, JSON.stringify(cloud));
+          Object.assign(state, loadState());
+          applied = true;
+        } catch {
+          if (cloud && typeof cloud === 'object') {
+            Object.assign(state, cloud);
+            applied = true;
+          }
+        }
+        if (applied) {
+          updateHud();
+          toast('☁️ Прогресс загружен из облака Яндекс Игр.');
+        }
       }
     }
   } catch (e) {

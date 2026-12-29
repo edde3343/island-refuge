@@ -5,7 +5,10 @@ import { countTotal, countInInventory, getBestToolTier, canAddToInventory } from
 export function createGuide(state, world) {
   const arrow = document.createElement('div'); arrow.id = 'guide-arrow'; arrow.textContent = '➤'; document.body.appendChild(arrow);
   const line = document.createElement('div'); line.id = 'quest-hint'; document.getElementById('quest-tracker').appendChild(line);
-  const at = (id, text) => ({ text, ...world.structures.find(s => s.id === id) });
+  const at = (id, text) => {
+    const s = world.structures.find(x => x.id === id);
+    return s ? { text, ...s } : null;
+  };
   const nearest = list => list.sort((a, b) => Math.hypot(a.x - state.player.x, a.y - state.player.y) - Math.hypot(b.x - state.player.x, b.y - state.player.y))[0];
 
   function get(id, qty, depth = 0, visited = new Set()) {

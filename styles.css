@@ -339,16 +339,30 @@ body.backpack-open #hud-bottom {
   position: fixed; inset: 0; z-index: 80;
   background: rgba(25, 18, 12, 0.62);
   display: flex; align-items: center; justify-content: center; padding: 20px;
+  overflow-y: auto; -webkit-overflow-scrolling: touch;
 }
 .splash-box {
   max-width: 460px; width: 100%; text-align: center;
   background: var(--parchment); border: 4px solid var(--ink);
   border-radius: 18px; padding: 24px;
   box-shadow: 0 18px 40px rgba(0,0,0,0.5);
+  margin: auto; max-height: calc(100dvh - 24px); overflow-y: auto;
 }
 .splash-box h1 { margin: 8px 0; font-size: 26px; color: var(--wood-deep); }
 .splash-box p { font-size: 14px; line-height: 1.45; margin: 10px 0 18px; }
 .splash-hero { width: 100px; height: auto; filter: drop-shadow(0 6px 8px rgba(0,0,0,0.35)); }
+
+@media (max-height: 500px) {
+  #splash { padding: 10px; }
+  .splash-box {
+    max-width: 520px; padding: 12px 18px; border-radius: 14px;
+    max-height: calc(100dvh - 16px);
+  }
+  .splash-hero { width: 58px; }
+  .splash-box h1 { margin: 4px 0; font-size: 20px; }
+  .splash-box p { font-size: 12px; line-height: 1.3; margin: 6px 0 10px; }
+  #btn-start { font-size: 14px !important; padding: 8px 20px !important; }
+}
 
 /* Мобильные контролы */
 #mobile-controls { display: none; position: fixed; inset: 0; pointer-events: none; z-index: 25; }
@@ -530,8 +544,10 @@ body.backpack-open #hud-bottom {
 /* Обучение не перекрывает кнопки справа; кнопки удобны для пальца */
 @media (max-width: 600px) { #tutorial-banner { right: 62px !important; left: 8px !important; width: auto !important; max-width: none !important; transform: none !important; } }
 #btn-tech, #btn-info, #btn-settings { min-width: 44px; min-height: 44px; }
-/* Текст цели всегда виден */
-#quest-tracker #quest-desc, #quest-tracker #quest-progress { display: block !important; }
+/* Текст цели всегда виден на десктопе */
+@media (min-width: 761px) {
+  #quest-tracker #quest-desc, #quest-tracker #quest-progress { display: block !important; }
+}
 #quest-tracker { max-width: 210px; }
 #tutorial-banner { display: none !important; }
 #guide-arrow { position: fixed; left: 0; top: 0; z-index: 4; pointer-events: none; font-size: 30px; opacity: 0.85; color: #ffd23f; text-shadow: 0 0 3px #000, 0 2px 4px #000; }

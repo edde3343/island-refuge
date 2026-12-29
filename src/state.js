@@ -296,9 +296,17 @@ export function loadState() {
       maxEnergy: num(pIn.maxEnergy, base.player.maxEnergy, 1, 999),
       lanternFuel: num(pIn.lanternFuel, 100, 0, 100),
     };
+    const cleanInventory = Array.isArray(parsed.inventory)
+      ? parsed.inventory.filter(s => s && typeof s.id === 'string' && ITEMS[s.id] && Number.isFinite(s.qty) && s.qty > 0).map(s => ({ id: s.id, qty: Math.floor(s.qty) })).filter(s => s.qty > 0)
+      : base.inventory;
+    const cleanStorage = (parsed.storage && typeof parsed.storage === 'object' && !Array.isArray(parsed.storage))
+      ? Object.fromEntries(Object.entries(parsed.storage).filter(([k, v]) => ITEMS[k] && Number.isFinite(v) && v > 0).map(([k, v]) => [k, Math.floor(v)]).filter(([, v]) => v > 0))
+      : base.storage;
     const merged = {
       ...base,
       ...parsed,
+      inventory: cleanInventory,
+      storage: cleanStorage,
       coins: Math.max(0, Number.isFinite(parsed.coins) ? Math.floor(parsed.coins) : base.coins),
       day: Math.floor(num(parsed.day, base.day, 1, 99999)),
       timeOfDay: num(parsed.timeOfDay, base.timeOfDay, 0, 1),
@@ -372,7 +380,10 @@ export function applyOfflineProgress(state) {
     const op = state.outposts[o.id];
     if (!op || op.level <= 0) continue;
     const interval = op.level === 3 ? 30 : op.level === 2 ? 45 : 60;
-    const gained = Math.floor(elapsedSec / interval);
+    const prevTimer = Number.isFinite(op.timer) ? Math.max(0, op.timer) : 0;
+    const total = prevTimer + elapsedSec;
+    const gained = Math.floor(total / interval);
+    op.timer = total % interval;
     if (gained > 0) {
       op.buffer = Math.min(30 * op.level, op.buffer + gained);
     }
