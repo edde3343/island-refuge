@@ -2712,6 +2712,11 @@ function updateBackgroundTimers(dt) {
 }
 
 function update(dt) {
+  const anyModalOpen = (overlay && overlay.classList.contains('open')) ||
+    (confirmOverlay && confirmOverlay.classList.contains('open'));
+  if (!anyModalOpen && !document.getElementById('hud-editor-bar') && window.UILayout?.isPaused()) {
+    window.UILayout.setMenuOpen(false);
+  }
   if (window.UILayout?.isPaused()) return;
   // Крафт, аванпосты, лавка и грядка продолжают работать даже в меню
   updateBackgroundTimers(dt);
