@@ -406,7 +406,7 @@ for (const o of OUTPOSTS) {
 function resize() {
   renderer.resize(window.innerWidth, window.innerHeight);
   cam.zoom = clampCamZoom(cam.zoom);
-  if (typeof enemies !== 'undefined') {
+  if (window.__gameResizeReady) {
     renderer.render(state, cam, enemies, particles, popups, 0, inspectInfo);
   }
 }
@@ -3083,6 +3083,7 @@ if (window.UILayout?.init) {
   });
 }
 
+window.__gameResizeReady = true;
 requestAnimationFrame(loop);
 
 (async () => {
