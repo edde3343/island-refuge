@@ -170,7 +170,7 @@ const renderer = new Renderer(canvas, minimapCanvas, world, worldMeta);
 (async function loadBakedWorld() {
   if (!USE_BAKED_MAP) return;
   try {
-    const res = await fetch('./assets/world_map_meta.json?v=130', { cache: 'no-cache' });
+    const res = await fetch('./assets/world_map_meta.json?v=131', { cache: 'no-cache' });
     if (!res.ok) return;
     const meta = await res.json();
     if (!meta || !meta.mapW || !meta.mapH || !meta.cols || !meta.rows) return;
