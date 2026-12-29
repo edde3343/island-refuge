@@ -107,14 +107,7 @@ export class Renderer {
       };
       this.tex[key] = im;
     };
-    loadTex('grass', './assets/tex_grass.jpg?v=78');
-    loadTex('pine_grass', './assets/tex_pine.jpg?v=78');
-    loadTex('sand', './assets/tex_sand.jpg?v=78');
-    loadTex('path', './assets/tex_path.jpg?v=78');
-    loadTex('water', './assets/tex_water.jpg?v=78');
-    loadTex('shore_strip', './assets/shore_strip.jpg?v=78');
-
-    this.groundCache = this.buildGroundCache();
+    this.groundCache = null;
     this.terrainProps = [];
     this.time = 0;
   }

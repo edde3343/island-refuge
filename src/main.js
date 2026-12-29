@@ -9,7 +9,7 @@ import {
   canAddToInventory, addToInventory, removeFromInventory, consumeFromTotal,
   addToStorage, dropHeaviestStack, pickDailyOrders, isOnBelt,
 } from './state.js?v=83';
-import { Renderer } from './renderer.js?v=121';
+import { Renderer } from './renderer.js?v=126';
 import { sfx } from './audio.js';
 import { createGuide } from './guide.js?v=83';
 import {
@@ -188,7 +188,7 @@ const renderer = new Renderer(canvas, minimapCanvas, world, worldMeta);
       }));
       if (arr.every(Boolean)) loadedChunks = arr;
     }
-    const img = (await tryImg('./assets/world_map.png?v=122')) || (await tryImg('./assets/world_map.webp?v=122'));
+    const img = await tryImg('./assets/world_map.webp?v=126');
     if (!img && !loadedChunks) return;
     worldMeta.mapW = Number(meta.mapW) || worldMeta.mapW;
     worldMeta.mapH = Number(meta.mapH) || worldMeta.mapH;
