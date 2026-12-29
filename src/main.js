@@ -209,6 +209,9 @@ const renderer = new Renderer(canvas, minimapCanvas, world, worldMeta);
     // Тихий откат на процедурную карту
   } finally {
     worldMeta.loading = false;
+    if (window.__gameResizeReady) {
+      renderer.render(state, cam, enemies, particles, popups, 0, inspectInfo);
+    }
   }
 })();
 
@@ -2810,6 +2813,13 @@ function update(dt) {
     }
   }
 
+  if (worldMeta.useBaked && !isWalkable(p.x, p.y)) {
+    const b = getBakedBounds();
+    p.x = b.minX + b.bw * 0.5;
+    p.y = b.minY + b.bh * 0.5;
+    cam.x = p.x;
+    cam.y = p.y;
+  }
   const nx = p.x + vx * dt;
   const ny = p.y + vy * dt;
   if (isWalkable(nx, p.y)) p.x = nx;
